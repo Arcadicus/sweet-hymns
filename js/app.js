@@ -257,7 +257,7 @@
     if (osmd) return osmd;
     if (!window.opensheetmusicdisplay) throw new Error("The sheet-music library could not load. Check your internet connection and reload.");
     osmd = new window.opensheetmusicdisplay.OpenSheetMusicDisplay($("score"), {
-      autoResize: true,
+      autoResize: false, // we redraw ourselves, only when the WIDTH changes (phone address bars change the height while scrolling)
       backend: "svg",
       drawTitle: false,
       drawComposer: false,
@@ -399,7 +399,10 @@
   }
 
   let resizeTimer = 0;
+  let lastLayoutW = window.innerWidth;
   window.addEventListener("resize", () => {
+    if (window.innerWidth === lastLayoutW) return; // height-only change (phone address bar): nothing to redraw
+    lastLayoutW = window.innerWidth;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (!osmd || !osmd.Sheet || !song) return;
@@ -916,7 +919,8 @@
   }
   // The score library redraws on resize; re-place the buttons when it does.
   new MutationObserver(scheduleDecorate).observe($("score"), { childList: true, subtree: true });
-  window.addEventListener("resize", scheduleDecorate);
+  let lastW = window.innerWidth;
+  window.addEventListener("resize", () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; scheduleDecorate(); } });
   document.addEventListener("click", () => {
     if (openLabel) { openLabel = null; decorateLabels(); }
   });
