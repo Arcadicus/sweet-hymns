@@ -143,7 +143,7 @@
       time: [4, 4],
       lyrics:
         "Joy- ful, joy- ful, we a- dore thee, God of glo- ry, Lord of love; " +
-        "Hearts un- fold like flowers be- fore thee, O- pen- ing to the sun a- bove. " +
+        "Hearts un- fold like flowers be- fore thee, op'- ning to the sun a- bove. " +
         "Melt the clouds of sin and _ sad- ness; drive the _ dark of doubt a- way; " +
         "Giv- er of im- mor- tal glad- ness, fill us with the light of day!",
       parts: {
@@ -392,8 +392,13 @@
   }
 
   // Turn the lyric string into syllables keyed by start time (from the first part).
-  function syllablesByTime(lyrics, firstPartNotes) {
+  function syllablesByTime(lyrics, firstPartNotes, id) {
     const tokens = lyrics.trim().split(/\s+/);
+    const sung = firstPartNotes.filter((n) => !n.rest).length;
+    if (sung !== tokens.length) {
+      // One token per sung note, or the words drift out of place.
+      console.warn(`Sweet Hymns: "${id}" has ${sung} melody notes but ${tokens.length} lyric syllables.`);
+    }
     const map = new Map();
     let t = 0, ti = 0, prevContinues = false;
     firstPartNotes.forEach((n) => {
@@ -421,7 +426,7 @@
     const divisions = 4; // sixteenth-note resolution
     const partNames = Object.keys(h.parts);
     const allNotes = partNames.map((n) => h.parts[n].trim().split(/\s+/).map(parseNote));
-    const syllables = syllablesByTime(h.lyrics, allNotes[0]);
+    const syllables = syllablesByTime(h.lyrics, allNotes[0], h.id);
 
     let partList = '<part-list><part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>';
     partNames.forEach((name, i) => {
