@@ -207,15 +207,16 @@
     },
     {
       id: "great-is-thy-faithfulness",
-      noScore: true,
       gambrel: true,
       title: "Great Is Thy Faithfulness",
       subtitle: "Great is thy faithfulness, O God my Father",
       credits: [
-        "Text: Thomas O. Chisholm, 1923 · Tune: FAITHFULNESS, William M. Runyan, 1923",
+        "Text: Thomas O. Chisholm, 1923 · Tune & four-part setting: FAITHFULNESS, William M. Runyan, 1923",
         "Public domain in the US (published 1923); may still be protected in some other countries",
+        "Transcribed from the Open Hymnal Project (2025 ed.), after Victorious Revival Songs, 1925",
       ],
       sources: [
+        { label: "Open Hymnal Project: this score (PDF, MIDI, ABC)", url: "http://openhymnal.org/Lyrics/Great_Is_Thy_Faithfulness-Faithfulness_Runyan.html" },
         { label: "Hymnary.org: search this hymn", url: "https://hymnary.org/search?qu=%22great%20is%20thy%20faithfulness%22" },
       ],
       videos: [
@@ -223,6 +224,54 @@
         { label: "More versions on YouTube", url: yt("Great Is Thy Faithfulness a cappella family") },
       ],
       tags: ["Gambrel", "Faithfulness", "In Catholic hymnals"],
+      tempo: 96,
+      key: -3, // E-flat major
+      time: [3, 4],
+      fermatas: [81],
+      lyrics:
+        // Verse 1
+        "Great is Thy faith- ful- ness, O God my Fa- ther; There is no " +
+        "sha- dow of turn- ing with Thee; Thou chan- gest not, Thy com- " +
+        "pas- sions, they fail not; As Thou hast been, Thou for- ev- er will be. " +
+        // Refrain
+        "Great is Thy faith- ful- ness! Great is Thy faith- ful- ness! " +
+        "Mor- ning by mor- ning new mer- cies I see. " +
+        "All I have nee- ded Thy hand hath pro- vi- ded; " +
+        "Great is Thy faith- ful- ness, Lord, un- to me!",
+      parts: {
+        Soprano:
+          "G4/1 G4/1 G4/1 G4/1.5 F4/0.5 F4/1 Ab4/1 Ab4/1 Ab4/1 Ab4/1 G4/2 C5/1 D5/1 C5/1 " +
+          "Bb4/1.5 Ab4/0.5 G4/1 F4/1 G4/1 A4/1 Bb4/3 Bb4/1 C5/1 D5/1 Eb5/1.5 D5/0.5 C5/1 " +
+          "Bb4/1 Ab4/1 G4/1 G4/1 F4/2 C5/1 D5/1 Eb5/1 Eb5/1.5 Bb4/0.5 Bb4/1 G4/1 G4/1 F4/1 Eb4/3 " +
+          "Bb4/1 Bb4/1 F4/1 Ab4/0.75 G4/0.25 G4/2 C5/1 C5/1 G4/1 Bb4/0.75 Ab4/0.25 Ab4/2 " +
+          "Bb4/1 C5/1 D5/1 Eb5/1 Bb4/1 C5/1 D5/1 Eb5/1 C5/1 Bb4/3 " +
+          "Bb4/1 C5/1 D5/1 Eb5/1.5 D5/0.5 C5/1 Bb4/1 Ab4/1 G4/1 G4/1 F4/1 r/1 " +
+          "C5/1 D5/1 Eb5/1 Eb5/1.5 Bb4/0.5 Bb4/1 G4/1 Ab4/1 D4/1 Eb4/3",
+        Alto:
+          "Eb4/1 Eb4/1 Eb4/1 Eb4/1.5 Eb4/0.5 Eb4/1 D4/1 Eb4/1 F4/1 Eb4/1 Eb4/2 Eb4/1 Eb4/1 Eb4/1 " +
+          "Eb4/1.5 D4/0.5 Eb4/1 F4/1 E4/1 Eb4/1 D4/3 Ab4/1 Ab4/1 Ab4/1 G4/1.5 Bb4/0.5 Ab4/1 " +
+          "G4/1 F4/1 Eb4/1 Eb4/1 Eb4/2 F#4/1 F#4/1 F#4/1 G4/1.5 G4/0.5 G4/1 Eb4/1 D4/1 Bb3/1 Bb3/3 " +
+          "D4/1 D4/1 D4/1 Eb4/0.75 Eb4/0.25 Eb4/2 E4/1 E4/1 E4/1 F4/0.75 F4/0.25 F4/2 " +
+          "Ab4/1 Ab4/1 Ab4/1 G4/1 G4/1 Gb4/1 F4/1 G4/1 Eb4/1 D4/3 " +
+          "Ab4/1 Ab4/1 Ab4/1 G4/1.5 Bb4/0.5 Ab4/1 G4/1 F4/1 Eb4/1 Eb4/1 Eb4/1 r/1 " +
+          "F#4/1 F#4/1 F#4/1 G4/1.5 G4/0.5 G4/1 Eb4/1 D4/1 Bb3/1 Bb3/3",
+        Tenor:
+          "Bb3/1 Bb3/1 B3/1 C4/1.5 C4/0.5 C4/1 Bb3/1 C4/1 D4/1 C4/1 Bb3/2 Ab3/1 Bb3/1 Ab3/1 " +
+          "Bb3/1.5 Bb3/0.5 Bb3/1 A3/1 Bb3/1 C4/1 Bb3/3 D4/1 D4/1 Bb3/1 Bb3/1.5 C4/0.5 D4/1 " +
+          "Eb4/1 C4/1 Bb3/1 C4/1 C4/2 Eb4/1 D4/1 C4/1 Bb3/1.5 Eb4/0.5 Eb4/1 C4/1 Bb3/1 Ab3/1 G3/3 " +
+          "F3/1 F3/1 Bb3/1 C4/0.75 Bb3/0.25 Bb3/2 Bb3/1 G3/1 C4/1 Db4/0.75 C4/0.25 C4/2 " +
+          "D4/1 D4/1 Bb3/1 Bb3/1 Bb3/1 Bb3/1 Bb3/1 Bb3/1 A3/1 Bb3/3 " +
+          "D4/1 D4/1 Bb3/1 Bb3/1.5 C4/0.5 D4/1 Eb4/1 C4/1 Bb3/1 C4/1 C4/1 r/1 " +
+          "Eb4/1 D4/1 C4/1 Bb3/1.5 Eb4/0.5 Eb4/1 Bb3/1 F3/1 Ab3/1 G3/3",
+        Bass:
+          "Eb3/1 Eb3/1 Eb3/1 Ab2/1.5 Ab2/0.5 Ab2/1 Bb2/1 Bb2/1 Bb2/1 Eb3/1 Eb3/2 Ab3/1 Ab3/1 Ab3/1 " +
+          "G3/1.5 F3/0.5 Eb3/1 C3/1 C3/1 F3/1 Bb2/3 Bb3/1 Bb3/1 Bb3/1 Eb3/1.5 Eb3/0.5 Eb3/1 " +
+          "Eb3/1 F3/1 G3/1 Ab3/1 Ab3/2 A3/1 A3/1 A3/1 Bb3/1.5 Bb3/0.5 Bb3/1 Bb2/1 Bb2/1 Bb2/1 Eb3/3 " +
+          "Bb2/1 Bb2/1 Bb2/1 Eb3/0.75 Eb3/0.25 Eb3/2 C3/1 C3/1 C3/1 F3/0.75 F3/0.25 F3/2 " +
+          "Bb2/1 Bb2/1 Bb2/1 Eb3/1 Eb3/1 Eb3/1 F3/1 F3/1 F3/1 Bb2/3 " +
+          "Bb3/1 Bb3/1 Bb3/1 Eb3/1.5 Eb3/0.5 Eb3/1 Eb3/1 F3/1 G3/1 Ab3/1 Ab3/1 r/1 " +
+          "A3/1 A3/1 A3/1 Bb3/1.5 Bb3/0.5 Bb3/1 Bb2/1 Bb2/1 Bb2/1 Eb3/3",
+      },
     },
     {
       id: "happy-am-i",
@@ -375,7 +424,7 @@
     Bass: { sign: "F", line: 4, octave: 0 },
   };
 
-  const NOTE_TYPES = { 0.5: ["eighth", 0], 0.75: ["eighth", 1], 1: ["quarter", 0], 1.5: ["quarter", 1], 2: ["half", 0], 3: ["half", 1], 4: ["whole", 0] };
+  const NOTE_TYPES = { 0.25: ["16th", 0], 0.5: ["eighth", 0], 0.75: ["eighth", 1], 1: ["quarter", 0], 1.5: ["quarter", 1], 2: ["half", 0], 3: ["half", 1], 4: ["whole", 0] };
 
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

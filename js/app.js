@@ -72,8 +72,8 @@
     }
     const groups = [
       ["♡ Favorites", favorites.map((id) => items.find((s) => s.id === id)).filter(Boolean)],
-      ["Practice now", items.filter((s) => !s.noScore)],
-      ["Sung by the Gambrels", items.filter((s) => s.noScore && s.gambrel)],
+      ["Practice now", items.filter((s) => !s.noScore && !s.gambrel)],
+      ["Sung by the Gambrels", items.filter((s) => s.gambrel).sort((a, b) => a.noScore - b.noScore)], // playable first
       ["Needs a score", items.filter((s) => s.noScore && !s.gambrel)],
     ];
     groups.forEach(([heading, group]) => {
