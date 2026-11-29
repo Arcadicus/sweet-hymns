@@ -7,17 +7,22 @@
   <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
   <meta name="theme-color" content="#a8522a">
   <script>
-    // Apply saved theme / width before first paint.
+    // Apply saved look settings before first paint (no flash of the wrong look).
     try {
-      var t = JSON.parse(localStorage.getItem("sweethymns:theme"));
-      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
-      if (JSON.parse(localStorage.getItem("sweethymns:wide"))) document.documentElement.classList.add("wide");
+      var r = document.documentElement, g = function (k) { return JSON.parse(localStorage.getItem("sweethymns:" + k)); };
+      var t = g("theme"); if (t === "light" || t === "dark") r.dataset.theme = t;
+      var a = g("accent"); if (a && a !== "green") r.dataset.accent = a;
+      if (g("wide")) r.classList.add("wide");
+      if (g("reduceMotion")) r.classList.add("reduce-motion");
+      if (g("glass") !== null) r.style.setProperty("--glass-m", g("glass") / 100);
+      if (g("veil") !== null) r.style.setProperty("--veil-m", g("veil") / 100);
+      if (g("uiScale") !== null) r.style.setProperty("--ui-zoom", g("uiScale") / 100);
     } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=26">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@0,200;0,300;0,400;0,500;1,200;1,300&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
   <div class="backdrop" aria-hidden="true">
@@ -60,6 +65,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="m3.8 16 5-5.2 3.7 3.7 2.2-2.2 5.5 5.2"/><circle cx="15.5" cy="9" r="1.5"/></svg>
       </button>
     </div>
+
+    <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings" aria-controls="settingsView" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5"/><circle cx="12" cy="12" r="6.6"/></svg>
+    </button>
 
     <!-- Account (shown only when accounts are set up in js/config.js) -->
     <div class="acct-wrap">
@@ -123,6 +132,13 @@
           <button class="heart" id="favBtn" aria-pressed="false" aria-label="Add this hymn to favorites" title="Add to favorites" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg>
           </button>
+          <button class="heart share" id="shareBtn" aria-label="Share a link to this hymn" title="Share a link to this hymn" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4.5M8 8.5l4-4 4 4M6 12.5v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5"/></svg>
+          </button>
+          <label class="verse-pick" id="versePick" hidden>
+            <span>verse</span>
+            <select id="verseSelect" aria-label="Which verse's words to show"></select>
+          </label>
         </div>
         <p class="subtitle" id="songSubtitle"></p>
         <ul class="credits" id="songCredits"></ul>
@@ -143,6 +159,7 @@
 
       <section class="score-card glass">
         <div id="score" class="score"></div>
+        <div id="loopLayer" class="loop-layer" aria-hidden="true"></div>
         <div id="labelLayer" class="label-layer"></div>
         <div class="score-status" id="scoreStatus"></div>
       </section>
@@ -151,6 +168,7 @@
         <div class="about-title">About Sweet Hymns</div>
         <p>A streamlined practice room for old church hymns: sheet music, a cursor that follows along, and every voice (soprano, alto, tenor, bass) ready to focus, solo or mute, so you can learn your part by ear and by eye. Public-domain hymns only.</p>
         <a href="https://ko-fi.com/arcadicus" target="_blank" rel="noopener noreferrer" class="support-btn">☕ Support this free tool</a>
+        <button class="text-btn" id="helpBtn" type="button">⌨ keyboard shortcuts</button>
         <div class="attribution">Designed &amp; built with AI by <strong>Gethro</strong></div>
       </footer>
     </main>
@@ -169,8 +187,11 @@
         <input type="range" id="progress" min="0" max="1000" value="0" aria-label="Position">
         <span class="pos" id="posLabel">bar 1 / 1</span>
       </div>
+      <button class="icon-btn only-phone" id="moreBtn" aria-expanded="false" aria-controls="tControls" aria-label="More playback controls" title="More controls">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      </button>
     </div>
-    <div class="t-controls">
+    <div class="t-controls" id="tControls">
       <label class="ctl">
         <span>tempo</span>
         <input type="range" id="tempo" min="40" max="160" value="90">
@@ -198,13 +219,69 @@
     </div>
   </footer>
 
+  <!-- Settings (built by js/settings.js) -->
+  <section class="settings-view" id="settingsView" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+    <div class="settings-shell">
+      <header class="settings-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="icon-btn" id="settingsClose" aria-label="Close settings" title="Close (Esc)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+        </button>
+      </header>
+      <div class="settings-grid">
+        <nav class="settings-nav" id="settingsNav" aria-label="Settings sections"></nav>
+        <div class="settings-body" id="settingsBody"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- First visit -->
+  <div class="modal" id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" hidden>
+    <div class="modal-card">
+      <img src="favicon.svg?v=2" alt="" width="52" height="52">
+      <h2 id="welcomeTitle">Welcome to Sweet Hymns</h2>
+      <p>Which part do you sing? We'll bring your voice forward on every hymn so you can learn it by ear.</p>
+      <div class="voice-pick">
+        <button data-voice="Soprano" style="--c: var(--v-soprano)">Soprano</button>
+        <button data-voice="Alto" style="--c: var(--v-alto)">Alto</button>
+        <button data-voice="Tenor" style="--c: var(--v-tenor)">Tenor</button>
+        <button data-voice="Bass" style="--c: var(--v-bass)">Bass</button>
+      </div>
+      <button class="text-btn" data-voice="">I'm just listening</button>
+      <small>You can change this anytime in Settings.</small>
+    </div>
+  </div>
+
+  <!-- Keyboard shortcuts -->
+  <div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+    <div class="modal-card">
+      <h2 id="helpTitle">Keyboard shortcuts</h2>
+      <dl class="keys">
+        <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous / next bar</dd>
+        <dt><kbd>Home</kbd></dt><dd>Back to the start</dd>
+        <dt><kbd>L</kbd></dt><dd>Loop on / off</dd>
+        <dt><kbd>F</kbd></dt><dd>Focus my voice</dd>
+        <dt><kbd>M</kbd></dt><dd>Mute my voice (sing along)</dd>
+        <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Tempo faster / slower</dd>
+        <dt><kbd>Ctrl</kbd> + scroll</dt><dd>Bigger / smaller notes</dd>
+        <dt><kbd>?</kbd></dt><dd>This list</dd>
+      </dl>
+      <p class="modal-tip">On a phone or tablet: pinch the music to resize the notes · press and hold on a bar, then drag, to loop bars · swipe from the left edge for the library.</p>
+      <button class="pill" data-close>close</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
   <script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.4/build/opensheetmusicdisplay.min.js"></script>
-  <script src="js/hymns.js?v=25"></script>
-  <script src="js/backgrounds.js?v=25"></script>
-  <script src="js/musicxml.js?v=25"></script>
-  <script src="js/player.js?v=25"></script>
-  <script src="js/config.js?v=25"></script>
-  <script src="js/app.js?v=25"></script>
-  <script src="js/account.js?v=25"></script>
+  <script src="js/hymns.js?v=28"></script>
+  <script src="js/backgrounds.js?v=28"></script>
+  <script src="js/musicxml.js?v=28"></script>
+  <script src="js/player.js?v=28"></script>
+  <script src="js/config.js?v=28"></script>
+  <script src="js/app.js?v=31"></script>
+  <script src="js/account.js?v=28"></script>
+  <script src="js/settings.js?v=28"></script>
 </body>
 </html>

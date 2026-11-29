@@ -4,11 +4,27 @@
   const VOICE_COLORS = {
     Soprano: "var(--v-soprano)", Alto: "var(--v-alto)", Tenor: "var(--v-tenor)", Bass: "var(--v-bass)",
   };
-  const FOCUS_OTHERS = 0.22; // volume of the other voices in "Focus" mode
+  // ---------------- preferences (everything on the Settings page) ----------------
+  // One default per setting. Each is saved as "sweethymns:<name>" and, when
+  // signed in, synced to the account. applyPref() puts a value into effect.
+  const PREF_DEFAULTS = {
+    // Appearance
+    theme: "system", accent: "green", glass: 100, uiScale: 100, reduceMotion: false,
+    // Backgrounds
+    bgOn: true, veil: 100, shuffleFrom: "all",
+    // Sheet music
+    noteSize: 100, lyricsDefault: "all", showVoiceNames: true, showCursor: true,
+    autoScroll: true, scrollPos: "top",
+    // Practice & playback
+    myVoice: "", focusLevel: 22, countInDefault: false, startNote: false, sound: "choir", metronome: false,
+    // Layout & first visit
+    wide: false, voicesOpen: true, welcomed: false,
+  };
+  let focusOthers = 0.22; // volume of the other voices in "Focus" mode (set from focusLevel)
 
   // Keys that follow a signed-in user to other devices (see js/account.js).
   const STORE_PREFIX = "sweethymns:"; // every saved setting is stored as "sweethymns:<name>"
-  const SYNCED = ["favorites", "savedBgs", "theme", "noteSize", "bgOn", "wide", "voicesOpen", "autoScroll"];
+  const SYNCED = ["favorites", "savedBgs", ...Object.keys(PREF_DEFAULTS)];
   const isSynced = (k) => SYNCED.includes(k) || k.startsWith("tempo:");
   let applyingRemote = false;
 
@@ -20,6 +36,49 @@
       if (isSynced(k) && !applyingRemote) window.dispatchEvent(new CustomEvent("sweethymns:changed"));
     },
   };
+
+  const pref = (k) => store.get(k, PREF_DEFAULTS[k]);
+  function setPref(k, v) {
+    store.set(k, v);
+    applyPref(k, v);
+  }
+  // Put one preference into effect (called on start, from Settings, and when an account syncs).
+  function applyPref(k, v) {
+    const root = document.documentElement;
+    switch (k) {
+      case "theme":
+        if (v === "light" || v === "dark") root.dataset.theme = v; else delete root.dataset.theme;
+        rethemeScore();
+        break;
+      case "accent":
+        if (v && v !== "green") root.dataset.accent = v; else delete root.dataset.accent;
+        rethemeScore(); // the cursor uses the accent color
+        break;
+      case "glass": root.style.setProperty("--glass-m", v / 100); break;
+      case "veil": root.style.setProperty("--veil-m", v / 100); break;
+      case "uiScale": root.style.setProperty("--ui-zoom", v / 100); break;
+      case "reduceMotion": root.classList.toggle("reduce-motion", !!v); break;
+      case "showCursor": root.classList.toggle("no-cursor", !v); break;
+      case "showVoiceNames":
+        if (osmd && osmd.Sheet && song) { osmd.setOptions({ drawPartNames: !!v }); rethemeScore(); }
+        break;
+      case "focusLevel":
+        focusOthers = v / 100;
+        if (song && focusTrack !== null) { const f = focusTrack; focusTrack = null; toggleFocus(f); }
+        break;
+      case "countInDefault": player.countIn = !!v; $("countBtn").setAttribute("aria-pressed", !!v); break;
+      case "sound": player.sound = v; break;
+      case "metronome": player.metronome = !!v; break;
+      case "startNote": case "myVoice": updateStartNote(); break;
+      case "shuffleFrom": refreshBgSave(); break;
+      case "noteSize": setNoteSize(v, false); break;
+      case "bgOn": if (v !== document.body.classList.contains("has-photo")) setBackground(v); break;
+      case "wide": if (v !== root.classList.contains("wide")) setWide(v); break;
+      case "voicesOpen": setVoicesOpen(v); break;
+      case "autoScroll": setAutoScroll(v); break;
+    }
+    window.dispatchEvent(new CustomEvent("sweethymns:pref", { detail: { k, v } }));
+  }
 
   const player = new window.HymnPlayer();
   let osmd = null;
@@ -61,6 +120,7 @@
     btn.setAttribute("aria-pressed", on);
     btn.title = on ? "Remove from favorites" : "Add to favorites";
     btn.setAttribute("aria-label", on ? "Remove this hymn from favorites" : "Add this hymn to favorites");
+    $("shareBtn").hidden = btn.hidden; // imported files have no shareable link either
   }
   $("favBtn").onclick = () => currentId && toggleFav(currentId);
 
@@ -186,6 +246,8 @@
     }
     $("esOpen").onclick = () => $("fileInput").click();
     store.set("last", entry.id);
+    setHash(entry);
+    $("versePick").hidden = true;
     renderLibrary($("search").value);
   }
 
@@ -199,18 +261,18 @@
       drawTitle: false,
       drawComposer: false,
       drawLyricist: false,
-      drawPartNames: true,
+      drawPartNames: pref("showVoiceNames"),
       followCursor: false, // we do our own smooth auto-scroll (see autoScroll)
       cursorsOptions: [{ type: 0, color: "#1e9e62", alpha: 0.3, follow: false }],
     });
     // Give sung syllables room so words don't run together.
     const rules = osmd.EngravingRules;
     if (rules) {
-      rules.HorizontalBetweenLyricsDistance = 0.8;
-      rules.LyricsXPaddingFactorForLongLyrics = 1.3;
+      rules.HorizontalBetweenLyricsDistance = 0.55;
+      rules.LyricsXPaddingFactorForLongLyrics = 1.12;
       rules.LyricOverlapAllowedIntoNextMeasure = false;
-      // Same thin sans-serif as the rest of the app for lyrics and labels.
-      rules.DefaultFontFamily = "Outfit";
+      // Same narrow, thin sans-serif as the rest of the app: more bars fit per line.
+      rules.DefaultFontFamily = "Barlow Semi Condensed";
       rules.LyricsHeight = 1.9;
     }
     return osmd;
@@ -249,12 +311,7 @@
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", rethemeScore);
 
   // Light / dark switch (overrides the system setting once used).
-  $("themeToggle").onclick = () => {
-    const next = isDark() ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    store.set("theme", next);
-    rethemeScore();
-  };
+  $("themeToggle").onclick = () => setPref("theme", isDark() ? "light" : "dark");
 
   // Full-width music on big screens.
   function setWide(on) {
@@ -282,7 +339,11 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (!osmd || !osmd.Sheet || !song) return;
-      if (applyLayoutRules()) {
+      // Redraw if the size settings changed or the drawing no longer fits the screen
+      // (e.g. a phone was rotated or a window resized a lot).
+      const svg = document.querySelector("#score svg");
+      const misfit = svg && Math.abs(parseFloat(svg.getAttribute("width")) - $("score").clientWidth) > 40;
+      if (applyLayoutRules() || misfit) {
         osmd.render();
         osmd.cursor.show();
         collectCursorStamps();
@@ -313,12 +374,139 @@
     cursorGeo = geo;
     cursorIndex = 0;
     lastScrolledLine = -1;
+    buildBarGeo();
+    drawLoopRange();
   }
   let cursorGeo = [];
+  let barGeo = []; // per bar: { y, h, left, right } on screen, relative to the score
+
+  // Where each bar sits: from the note positions inside it; edges halfway to the neighbours.
+  function buildBarGeo() {
+    barGeo = [];
+    if (!song) return;
+    cursorGeo.forEach((g, i) => {
+      if (!g) return;
+      const m = measureAt(cursorStamps[i]);
+      const b = barGeo[m] || (barGeo[m] = { y: g.y, h: g.h, minX: g.x, maxX: g.x });
+      b.minX = Math.min(b.minX, g.x);
+      b.maxX = Math.max(b.maxX, g.x);
+    });
+    for (let m = 0; m < barGeo.length; m++) {
+      const b = barGeo[m];
+      if (!b) continue;
+      const prev = barGeo[m - 1], next = barGeo[m + 1];
+      b.left = prev && prev.y === b.y ? (prev.maxX + b.minX) / 2 : b.minX - 26;
+      b.right = next && next.y === b.y ? (b.maxX + next.minX) / 2 : b.maxX + 26;
+    }
+  }
+
+  function barAtPoint(cx, cy) {
+    let best = -1, bestDist = Infinity;
+    barGeo.forEach((b, m) => {
+      if (!b || cy < b.y - 16 || cy > b.y + b.h + 16) return;
+      const d = cx < b.left ? b.left - cx : cx > b.right ? cx - b.right : 0;
+      if (d < bestDist) { bestDist = d; best = m; }
+    });
+    return best;
+  }
+
+  // Shade bars a..b (0-based) on the score, merging neighbours on the same line.
+  function shadeBars(a, b, cls) {
+    const layer = $("loopLayer");
+    layer.querySelectorAll("." + cls).forEach((n) => n.remove());
+    if (a < 0 || b < 0) return;
+    const base = $("score").getBoundingClientRect();
+    const lb = layer.getBoundingClientRect();
+    const dx = base.left - lb.left, dy = base.top - lb.top;
+    let run = null;
+    const flush = () => {
+      if (!run) return;
+      const d = document.createElement("div");
+      d.className = cls;
+      d.style.cssText = `left:${run.left + dx}px;top:${run.y + dy - 6}px;width:${run.right - run.left}px;height:${run.h + 12}px`;
+      layer.appendChild(d);
+      run = null;
+    };
+    for (let m = Math.min(a, b); m <= Math.max(a, b); m++) {
+      const g = barGeo[m];
+      if (!g) continue;
+      if (run && run.y === g.y) run.right = g.right;
+      else { flush(); run = { y: g.y, h: g.h, left: g.left, right: g.right }; }
+    }
+    flush();
+  }
+
+  function drawLoopRange() {
+    const on = song && $("loopBtn").getAttribute("aria-pressed") === "true";
+    if (!on) return shadeBars(-1, -1, "loop-range");
+    shadeBars(+$("loopFrom").value - 1, +$("loopTo").value - 1, "loop-range");
+  }
+
+  // Drag across bars to loop them. Mouse/pen: just drag. Touch: press and hold, then drag
+  // (a quick swipe still scrolls the page as usual).
+  let sel = null;            // { startBar, endBar, x, y, active, timer, pointerId }
+  let suppressClick = false;
+  function selPoint(e) {
+    const base = $("score").getBoundingClientRect();
+    return { cx: e.clientX - base.left, cy: e.clientY - base.top };
+  }
+  $("score").addEventListener("pointerdown", (e) => {
+    if (!song || !barGeo.length || e.button !== 0) return;
+    const { cx, cy } = selPoint(e);
+    const bar = barAtPoint(cx, cy);
+    if (bar < 0) return;
+    sel = { startBar: bar, endBar: bar, x: e.clientX, y: e.clientY, active: false, pointerId: e.pointerId, touch: e.pointerType === "touch" };
+    if (sel.touch) {
+      sel.timer = setTimeout(() => {
+        if (!sel) return;
+        sel.active = true;
+        shadeBars(sel.startBar, sel.endBar, "loop-select");
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 380);
+    }
+  });
+  $("score").addEventListener("pointermove", (e) => {
+    if (!sel || e.pointerId !== sel.pointerId) return;
+    const moved = Math.hypot(e.clientX - sel.x, e.clientY - sel.y);
+    if (!sel.active) {
+      if (sel.touch) { if (moved > 10) { clearTimeout(sel.timer); sel = null; } return; } // it's a scroll
+      if (moved < 8) return;
+      sel.active = true;
+      try { $("score").setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    }
+    const { cx, cy } = selPoint(e);
+    const bar = barAtPoint(cx, cy);
+    if (bar >= 0) sel.endBar = bar;
+    shadeBars(sel.startBar, sel.endBar, "loop-select");
+  });
+  const endSel = () => {
+    if (!sel) return;
+    clearTimeout(sel.timer);
+    if (sel.active) {
+      shadeBars(-1, -1, "loop-select");
+      setLoopBars(Math.min(sel.startBar, sel.endBar) + 1, Math.max(sel.startBar, sel.endBar) + 1);
+      suppressClick = true;
+      setTimeout(() => (suppressClick = false), 0);
+    }
+    sel = null;
+  };
+  $("score").addEventListener("pointerup", endSel);
+  $("score").addEventListener("pointercancel", () => { if (sel) { clearTimeout(sel.timer); shadeBars(-1, -1, "loop-select"); sel = null; } });
+  // While a touch selection is active, stop the page from scrolling.
+  $("score").addEventListener("touchmove", (e) => { if (sel && sel.active) e.preventDefault(); }, { passive: false });
+
+  function setLoopBars(from, to) {
+    $("loopFrom").value = from;
+    $("loopTo").value = to;
+    $("loopBtn").setAttribute("aria-pressed", "true");
+    updateLoop();
+    if (!player.playing) player.seek(barStart(from));
+    toast(from === to ? `Looping bar ${from}` : `Looping bars ${from}–${to}`);
+  }
 
   // ---------------- click on the music to jump there ----------------
   $("score").addEventListener("click", (e) => {
-    if (!song || !cursorGeo.length) return;
+    if (!song || !cursorGeo.length || suppressClick) return;
     if (window.getSelection && String(window.getSelection())) return; // user was selecting text
     const base = $("score").getBoundingClientRect();
     const cx = e.clientX - base.left;
@@ -356,8 +544,17 @@
     const lineBottom = lineTop + g.h;
     const topLimit = $("topbar").getBoundingClientRect().bottom + 12;
     const bottomLimit = $("transport").getBoundingClientRect().top - 12;
-    if (lineTop < topLimit || lineBottom > bottomLimit) {
-      window.scrollTo({ top: window.scrollY + (lineTop - topLimit - 8), behavior: "smooth" });
+    const behavior = pref("reduceMotion") ? "auto" : "smooth";
+    const where = pref("scrollPos"); // "top" (only when needed), "third", or "center"
+    if (where === "top") {
+      if (lineTop < topLimit || lineBottom > bottomLimit) {
+        window.scrollTo({ top: window.scrollY + (lineTop - topLimit - 8), behavior });
+      }
+    } else {
+      // Keep the current line at a fixed spot between the top bar and the play bar.
+      const frac = where === "center" ? 0.5 : 0.33;
+      const target = topLimit + (bottomLimit - topLimit) * frac - g.h / 2;
+      window.scrollTo({ top: Math.max(0, window.scrollY + (lineTop - target)), behavior });
     }
   }
 
@@ -380,7 +577,7 @@
     status.textContent = "Drawing the score…";
     try {
       ensureOSMD();
-      await osmd.load(song.xml);
+      await osmd.load(song.displayXml || song.xml); // displayXml = only the chosen verse's words
       applyLayoutRules();
       applyScoreColors();
       hidden.clear();
@@ -395,6 +592,79 @@
       status.textContent = e.message || "Could not draw this score.";
     }
   }
+
+  // ---------------- verse picker ----------------
+  // Hymnals print every verse under the same notes. Find the verse lines in the
+  // MusicXML; lines that never share a bar with another (a chorus or refrain
+  // written once) are always kept, whichever verse is chosen.
+  function analyzeVerses(xml) {
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    const bars = new Map(); // lyric line number -> set of bar indexes it appears in
+    doc.querySelectorAll("part").forEach((part) => {
+      Array.from(part.querySelectorAll(":scope > measure")).forEach((m, mi) => {
+        m.querySelectorAll("lyric").forEach((l) => {
+          const n = l.getAttribute("number") || "1";
+          if (!bars.has(n)) bars.set(n, new Set());
+          bars.get(n).add(mi);
+        });
+      });
+    });
+    const nums = [...bars.keys()];
+    // Verses run under the same bars. Find the biggest group of lines whose bars
+    // (nearly) match; everything else (chorus, echoes, footnotes) is always shown.
+    const similar = (a, b) => {
+      const A = bars.get(a), B = bars.get(b);
+      let both = 0; A.forEach((x) => { if (B.has(x)) both++; });
+      return both / (A.size + B.size - both) >= 0.8; // 80% the same bars
+    };
+    let verses = [];
+    nums.forEach((n) => {
+      const group = nums.filter((o) => similar(n, o));
+      if (group.length > verses.length) verses = group;
+    });
+    if (verses.length < 2) verses = [];
+    const always = nums.filter((n) => !verses.includes(n));
+    const order = (s) => { const d = String(s).match(/\d+(?!.*\d)/); return d ? +d[0] : 0; };
+    verses.sort((a, b) => order(a) - order(b) || String(a).localeCompare(String(b)));
+    return { verses, always };
+  }
+
+  function filterVerse(xml, keep) {
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    doc.querySelectorAll("lyric").forEach((l) => {
+      if (!keep.has(l.getAttribute("number") || "1")) l.remove();
+    });
+    return new XMLSerializer().serializeToString(doc);
+  }
+
+  function chosenVerse() {
+    const saved = store.get("verse:" + song.id, null);
+    if (saved !== null) return saved;
+    return pref("lyricsDefault") === "first" && song.verseInfo.verses.length ? song.verseInfo.verses[0] : "all";
+  }
+
+  function prepareVerses() {
+    song.verseInfo = analyzeVerses(song.xml);
+    const { verses, always } = song.verseInfo;
+    const pick = $("verseSelect");
+    $("versePick").hidden = verses.length < 2;
+    pick.innerHTML = "";
+    if (verses.length < 2) { song.displayXml = null; return; }
+    const add = (value, label) => { const o = document.createElement("option"); o.value = value; o.textContent = label; pick.appendChild(o); };
+    add("all", "All verses");
+    verses.forEach((n, i) => add(n, "Verse " + (i + 1)));
+    let v = chosenVerse();
+    if (v !== "all" && !verses.includes(v)) v = "all";
+    pick.value = v;
+    song.displayXml = v === "all" ? null : filterVerse(song.xml, new Set([v, ...always]));
+  }
+
+  $("verseSelect").onchange = (e) => {
+    if (!song) return;
+    store.set("verse:" + song.id, e.target.value);
+    prepareVerses();
+    renderScore();
+  };
 
   function setStaffVisible(instrumentIndex, visible) {
     if (!osmd || !osmd.Sheet) return;
@@ -601,7 +871,7 @@
     if (focusTrack === id) clearFocus();
     else {
       focusTrack = id;
-      song.tracks.forEach((o) => player.setTrack(o.id, { solo: false, volume: o.id === id ? 1 : FOCUS_OTHERS }));
+      song.tracks.forEach((o) => player.setTrack(o.id, { solo: false, volume: o.id === id ? 1 : focusOthers }));
     }
     refreshVoices();
   }
@@ -698,6 +968,7 @@
     $("loopFrom").value = from;
     $("loopTo").value = to;
     player.setLoop(on ? { start: barStart(from), end: barEnd(to) } : null);
+    drawLoopRange();
   }
 
   function setTempo(bpm) {
@@ -758,9 +1029,66 @@
     $("loopTo").value = Math.min(2, song.measures.length);
     $("loopBtn").setAttribute("aria-pressed", "false");
     if (!entry.imported) store.set("last", song.id);
+    setHash(entry);
     renderLibrary($("search").value);
     renderVoices();
+    applyMyVoice();
+    prepareVerses();
     await renderScore();
+  }
+
+  // ---------------- "My voice": focus your own part on every hymn ----------------
+  function myVoiceTrack() {
+    const v = pref("myVoice");
+    return song && v ? song.tracks.find((t) => t.name === v) : null;
+  }
+  function applyMyVoice() {
+    const t = myVoiceTrack();
+    if (t && focusTrack !== t.id) toggleFocus(t.id);
+    updateStartNote();
+  }
+  // "Play my starting note" before the count-in: your part's note, or the melody's.
+  function updateStartNote() {
+    if (!song) return;
+    const t = myVoiceTrack() || [...song.tracks].sort((a, b) => b.avgMidi - a.avgMidi)[0];
+    player.startNoteTrack = pref("startNote") && t ? t.id : null;
+  }
+
+  // ---------------- shareable links: …/sweet-hymns/#amazing-grace ----------------
+  function setHash(entry) {
+    if (entry.imported) return;
+    const want = "#" + entry.id;
+    if (location.hash !== want) history.replaceState(null, "", want);
+  }
+  function hymnFromHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    return id ? library.find((s) => s.id === id) : null;
+  }
+  window.addEventListener("hashchange", () => {
+    const e = hymnFromHash();
+    if (e && e.id !== currentId) openSong(e);
+  });
+  $("shareBtn").onclick = async () => {
+    const entry = library.find((s) => s.id === currentId);
+    if (!entry || entry.imported) return;
+    const url = location.origin + location.pathname + "#" + entry.id;
+    const title = entry.title + " · Sweet Hymns";
+    if (navigator.share) {
+      try { await navigator.share({ title, text: "Practice " + entry.title + " with all four voices", url }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(url); toast("Link copied: " + url); }
+    catch (e) { prompt("Copy this link:", url); }
+  };
+
+  // ---------------- small message at the bottom ----------------
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
   }
 
   async function importFile(file) {
@@ -855,7 +1183,11 @@
     clearTimeout(noteTimer);
     noteTimer = setTimeout(() => {
       if (!osmd || !osmd.Sheet || !song) return;
-      if (applyLayoutRules()) {
+      // Redraw if the size settings changed or the drawing no longer fits the screen
+      // (e.g. a phone was rotated or a window resized a lot).
+      const svg = document.querySelector("#score svg");
+      const misfit = svg && Math.abs(parseFloat(svg.getAttribute("width")) - $("score").clientWidth) > 40;
+      if (applyLayoutRules() || misfit) {
         osmd.render();
         osmd.cursor.show();
         collectCursorStamps();
@@ -880,14 +1212,26 @@
 
   // ---------------- nature photo background ----------------
   // Two layers cross-fade; the next photo is fully loaded before it shows.
-  let bgIndex = store.get("bgIndex", Math.floor(Math.random() * window.Backgrounds.count));
+  // New visitors start on the default photo; after that, each browser remembers its own pick.
+  let bgIndex = store.get("bgIndex", window.Backgrounds.defaultIndex);
   let bgFront = "photoA";
   function showPhoto(i) {
     const p = window.Backgrounds.get(i);
     const img = new Image();
+    // The default photo loads from our own copy; others from Unsplash. If one fails
+    // (offline, Unsplash down), fall back to our copy of the default photo.
+    let src = p.local || p.url;
+    let creditFrom = p;
+    img.onerror = () => {
+      if (src === window.Backgrounds.localDefault) return; // even the local copy failed: keep what's shown
+      src = window.Backgrounds.localDefault;
+      creditFrom = window.Backgrounds.get(window.Backgrounds.defaultIndex);
+      img.src = src;
+    };
     img.onload = () => {
+      const p = creditFrom; // credit whoever's photo actually loaded
       const back = bgFront === "photoA" ? "photoB" : "photoA";
-      $(back).style.backgroundImage = `url("${p.url}")`;
+      $(back).style.backgroundImage = `url("${src}")`;
       $(back).classList.add("on");
       $(bgFront).classList.remove("on");
       bgFront = back;
@@ -899,7 +1243,7 @@
       $("bgDownload").href = p.download;
       refreshBgSave();
     };
-    img.src = p.url;
+    img.src = src;
   }
 
   // Saved backgrounds (bookmark). Once you save 2 or more, shuffle only
@@ -910,14 +1254,25 @@
     const on = savedBgs.includes(currentBgId());
     $("bgSave").setAttribute("aria-pressed", on);
     $("bgSave").title = on ? "Saved: click to remove from your backgrounds" : "Save this background";
-    $("bgShuffle").title = savedBgs.length >= 2 ? "Next of your saved backgrounds" : "Different photo";
+    $("bgShuffle").title = shuffleSavedOnly() ? "Next of your saved backgrounds" : "Different photo";
   }
-  $("bgSave").onclick = () => {
-    const id = currentBgId();
+  // "Shuffle through my saved photos" only works once there are two to alternate between.
+  const shuffleSavedOnly = () => pref("shuffleFrom") === "saved" && savedBgs.length >= 2;
+  function setBgById(id) {
+    const i = window.Backgrounds.indexOf(id);
+    if (i < 0) return;
+    bgIndex = i;
+    store.set("bgIndex", bgIndex);
+    if (!document.body.classList.contains("has-photo")) setPref("bgOn", true);
+    else showPhoto(bgIndex);
+  }
+  function toggleSavedBg(id) {
     savedBgs = savedBgs.includes(id) ? savedBgs.filter((x) => x !== id) : [...savedBgs, id];
     store.set("savedBgs", savedBgs);
     refreshBgSave();
-  };
+    window.dispatchEvent(new CustomEvent("sweethymns:pref", { detail: { k: "savedBgs", v: savedBgs } }));
+  }
+  $("bgSave").onclick = () => toggleSavedBg(currentBgId());
 
   function setBackground(on) {
     document.body.classList.toggle("has-photo", on);
@@ -935,7 +1290,7 @@
   }
   $("bgToggle").onclick = () => setBackground(!document.body.classList.contains("has-photo"));
   $("bgShuffle").onclick = () => {
-    if (savedBgs.length >= 2) {
+    if (shuffleSavedOnly()) {
       // Step through your saved backgrounds in order.
       const pos = savedBgs.indexOf(currentBgId());
       bgIndex = window.Backgrounds.indexOf(savedBgs[(pos + 1) % savedBgs.length]);
@@ -945,7 +1300,7 @@
     store.set("bgIndex", bgIndex);
     showPhoto(bgIndex);
   };
-  setBackground(store.get("bgOn", false));
+  setBackground(pref("bgOn")); // photo background is on unless the visitor turned it off
 
   // Voices strip collapse.
   function setVoicesOpen(open) {
@@ -967,9 +1322,9 @@
   // functions, so the app works the same with or without accounts.
   function getSyncData() {
     const settings = {};
-    ["theme", "noteSize", "bgOn", "wide", "voicesOpen", "autoScroll"].forEach((k) => {
+    Object.keys(PREF_DEFAULTS).forEach((k) => {
       const v = store.get(k, null);
-      if (v !== null) settings[k] = v;
+      if (v !== null) settings[k] = v; // only what the person actually set
     });
     const tempos = {};
     try {
@@ -991,18 +1346,12 @@
       store.set("savedBgs", savedBgs);
       const s = d.settings || {};
       Object.entries(s.tempos || {}).forEach(([id, bpm]) => store.set("tempo:" + id, bpm));
-      if (s.theme === "light" || s.theme === "dark") {
-        store.set("theme", s.theme);
-        if (document.documentElement.dataset.theme !== s.theme) {
-          document.documentElement.dataset.theme = s.theme;
-          rethemeScore();
-        }
-      }
-      if (typeof s.noteSize === "number") setNoteSize(s.noteSize);
-      if (typeof s.wide === "boolean" && s.wide !== document.documentElement.classList.contains("wide")) setWide(s.wide);
-      if (typeof s.voicesOpen === "boolean") setVoicesOpen(s.voicesOpen);
-      if (typeof s.autoScroll === "boolean") setAutoScroll(s.autoScroll);
-      if (typeof s.bgOn === "boolean" && s.bgOn !== document.body.classList.contains("has-photo")) setBackground(s.bgOn);
+      // Every known setting from the account: save it here and put it into effect.
+      Object.keys(PREF_DEFAULTS).forEach((k) => {
+        if (!(k in s) || s[k] === null) return;
+        if (JSON.stringify(store.get(k, null)) === JSON.stringify(s[k])) return;
+        setPref(k, s[k]);
+      });
       if (song && s.tempos && s.tempos[song.id]) setTempo(s.tempos[song.id]);
       renderLibrary($("search").value);
       refreshFavBtn();
@@ -1012,10 +1361,155 @@
     }
   }
 
-  window.SweetHymnsApp = { getSyncData, applySyncData };
+  // Public doors for js/account.js and js/settings.js.
+  window.SweetHymnsApp = {
+    getSyncData, applySyncData,
+    prefs: { get: pref, set: setPref, defaults: PREF_DEFAULTS },
+    backgrounds: {
+      saved: () => [...savedBgs],
+      currentId: () => currentBgId(),
+      toggleSaved: toggleSavedBg,
+      use: setBgById,
+    },
+    toast,
+    openHelp: () => openModal("helpModal"),
+  };
+
+  // ---------------- dialogs: welcome & keyboard help ----------------
+  function openModal(id) {
+    $(id).hidden = false;
+    document.body.classList.add("modal-open");
+    const first = $(id).querySelector("button, select, input");
+    if (first) setTimeout(() => first.focus(), 30);
+  }
+  function closeModal(id) {
+    $(id).hidden = true;
+    if (!document.querySelector(".modal:not([hidden])")) document.body.classList.remove("modal-open");
+  }
+  document.querySelectorAll(".modal").forEach((m) => {
+    m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-close]")) closeModal(m.id); });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".modal:not([hidden])").forEach((m) => {
+      if (m.id === "welcome") setPref("welcomed", true);
+      closeModal(m.id);
+    });
+  });
+
+  // First visit: "Which part do you sing?"
+  $("welcome").querySelectorAll("[data-voice]").forEach((b) => {
+    b.onclick = () => {
+      setPref("myVoice", b.dataset.voice);
+      setPref("welcomed", true);
+      closeModal("welcome");
+      if (song) {
+        if (b.dataset.voice) { focusTrack = null; applyMyVoice(); refreshVoices(); toast(`Focusing on ${b.dataset.voice}. Change it anytime in Settings.`); }
+      }
+    };
+  });
+
+  // ---------------- keyboard shortcuts ----------------
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    if (document.body.classList.contains("modal-open") || document.body.classList.contains("settings-open")) return;
+    if (!song) { if (e.key === "?") openModal("helpModal"); return; }
+    const pos = Math.max(0, player.position());
+    const bar = measureAt(pos);
+    let handled = true;
+    switch (e.key) {
+      case "ArrowRight": player.seek(barStart(Math.min(song.measures.length, bar + 2))); break;
+      case "ArrowLeft":
+        // First press goes to the start of this bar; again goes to the previous bar.
+        player.seek(pos - barStart(bar + 1) > 0.3 ? barStart(bar + 1) : barStart(Math.max(1, bar))); break;
+      case "Home": player.seek(0); break;
+      case "l": case "L": $("loopBtn").click(); toast($("loopBtn").getAttribute("aria-pressed") === "true" ? "Loop on" : "Loop off"); break;
+      case "m": case "M": {
+        const t = myVoiceTrack() || (focusTrack !== null && song.tracks[focusTrack]);
+        if (!t) { toast("Choose your voice in Settings first"); break; }
+        toggleMute(t.id); toast(player.trackState[t.id].mute ? `${t.name} muted: sing along!` : `${t.name} back on`); break;
+      }
+      case "f": case "F": {
+        const t = myVoiceTrack();
+        if (!t) { toast("Choose your voice in Settings first"); break; }
+        toggleFocus(t.id); break;
+      }
+      case "+": case "=": setTempo(Math.min(160, +$("tempo").value + 5)); toast("Tempo " + $("tempo").value); break;
+      case "-": case "_": setTempo(Math.max(40, +$("tempo").value - 5)); toast("Tempo " + $("tempo").value); break;
+      case "?": openModal("helpModal"); break;
+      default: handled = false;
+    }
+    if (handled) e.preventDefault();
+  });
+  $("helpBtn").onclick = () => openModal("helpModal");
+
+  // ---------------- phone: pinch the music to resize the notes ----------------
+  // Two fingers on the sheet music change the notes size (like Ctrl + scroll on a
+  // computer) instead of zooming the whole page.
+  let pinch = null;
+  const pinchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const card = document.querySelector(".score-card");
+  card.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 2) return;
+    e.preventDefault();
+    const r = $("score").getBoundingClientRect();
+    const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left;
+    const my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+    pinch = { d0: pinchDist(e.touches), start: noteScale * 100, ratio: 1 };
+    $("score").style.transformOrigin = `${mx}px ${my}px`;
+  }, { passive: false });
+  card.addEventListener("touchmove", (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const limit = (r) => Math.max(50 / pinch.start, Math.min(200 / pinch.start, r));
+    pinch.ratio = limit(pinchDist(e.touches) / pinch.d0);
+    $("score").style.transform = `scale(${pinch.ratio})`; // quick preview while pinching
+  }, { passive: false });
+  const endPinch = () => {
+    if (!pinch) return;
+    $("score").style.transform = "";
+    setNoteSize(pinch.start * pinch.ratio);
+    toast("Notes " + Math.round(noteScale * 100) + "%");
+    pinch = null;
+  };
+  card.addEventListener("touchend", (e) => { if (e.touches.length < 2) endPinch(); });
+  card.addEventListener("touchcancel", endPinch);
+  // Safari's own pinch gesture: block it on the music only.
+  ["gesturestart", "gesturechange"].forEach((ev) => card.addEventListener(ev, (e) => e.preventDefault()));
+
+  // ---------------- phone: swipe the library open / closed ----------------
+  let swipe = null;
+  document.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const fromEdge = t.clientX < 24 && !sidebarOpen();
+    const onDrawer = sidebarOpen() && e.target instanceof Element && e.target.closest("#sidebar, #scrim");
+    if (fromEdge || onDrawer) swipe = { x: t.clientX, y: t.clientY, open: fromEdge };
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (!swipe) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - swipe.x, dy = Math.abs(t.clientY - swipe.y);
+    if (dy < 60) {
+      if (swipe.open && dx > 60) setSidebar(true);
+      if (!swipe.open && dx < -60) setSidebar(false);
+    }
+    swipe = null;
+  }, { passive: true });
+
+  // ---------------- phone: tuck the extra playback controls away ----------------
+  $("moreBtn").onclick = () => {
+    const open = $("transport").classList.toggle("expanded");
+    $("moreBtn").setAttribute("aria-expanded", open);
+  };
 
   // ---------------- start ----------------
+  focusOthers = pref("focusLevel") / 100;
+  ["accent", "glass", "veil", "uiScale", "reduceMotion", "showCursor", "countInDefault", "sound", "metronome"]
+    .forEach((k) => applyPref(k, pref(k)));
   const last = store.get("last", library[0].id);
-  openSong(library.find((s) => s.id === last) || library[0]);
+  openSong(hymnFromHash() || library.find((s) => s.id === last) || library[0]);
   requestAnimationFrame(frame);
+  if (!pref("welcomed")) setTimeout(() => openModal("welcome"), 600);
 })();

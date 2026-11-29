@@ -115,12 +115,26 @@
     if (error) setStatus(error.message, "error");
   };
 
-  $("signOutBtn").onclick = async () => {
+  async function signOut() {
     clearTimeout(saveTimer);
     await push(); // last save before leaving
     await sb.auth.signOut();
     // This device keeps its copy of favorites & settings.
-  };
+  }
+  $("signOutBtn").onclick = signOut;
+
+  // For the Settings page (js/settings.js).
+  let lastSync = "";
+  const announce = () => window.dispatchEvent(new CustomEvent("sweethymns:account"));
+  Object.assign(window.SweetHymnsAccount, {
+    getUser: () => user,
+    syncStatus: () => lastSync,
+    syncNow: () => (user ? push() : Promise.resolve()),
+    signOut: () => (user ? signOut() : Promise.resolve()),
+    open: () => openPanel(true),
+  });
+  const _setSync = setSync;
+  setSync = (text) => { _setSync(text); lastSync = text; announce(); };
 
   // ---------- start ----------
   const s = document.createElement("script");
@@ -133,6 +147,7 @@
     sb.auth.onAuthStateChange((event, session) => {
       user = session ? session.user : null;
       render();
+      announce();
       if (user && pulledFor !== user.id) {
         pulledFor = user.id;
         setSync("loading your data…");

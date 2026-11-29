@@ -34,14 +34,23 @@
 
   const UTM = "?utm_source=sweet_hymns&utm_medium=referral";
 
+  // The default background (Miroslav Hradel, "a grassy field with trees in the distance")
+  // ships with the site in img/, so it shows instantly and works even if Unsplash is unreachable.
+  const DEFAULT_ID = "1690641066683-8f1a3ab47233";
+  const LOCAL_DEFAULT = "img/default-bg.jpg";
+
   window.Backgrounds = {
     count: PHOTOS.length,
     indexOf(id) { return PHOTOS.findIndex((p) => p[0] === id); },
+    defaultIndex: PHOTOS.findIndex((p) => p[0] === DEFAULT_ID),
+    localDefault: LOCAL_DEFAULT,
     get(i) {
       const [id, name, handle, slug] = PHOTOS[((i % PHOTOS.length) + PHOTOS.length) % PHOTOS.length];
       const w = Math.min(2400, Math.round(window.innerWidth * (window.devicePixelRatio || 1)));
       return {
         id,
+        isDefault: id === DEFAULT_ID,
+        local: id === DEFAULT_ID ? LOCAL_DEFAULT : null,
         // Unsplash's own download link: full-size file, and it counts the download for the photographer.
         download: `https://unsplash.com/photos/${slug}/download?force=true`,
         url: `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=72`,

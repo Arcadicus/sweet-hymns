@@ -28,6 +28,10 @@
       this.activeVoices = new Set();
       this.onEnd = null;
       this.timer = null;
+      this.sound = "choir";        // "choir" | "piano" | "organ"
+      this.metronome = false;      // click on every beat while playing
+      this.startNoteTrack = null;  // play this voice's first note before starting
+      this.nextBeat = 0;
     }
 
     ensureContext() {
@@ -137,6 +141,15 @@
 
       const lead = 0.06;
       let t0 = this.ctx.currentTime + lead;
+      // "Play my starting note": sound your part's first note for a beat, then a short breath.
+      if (this.startNoteTrack !== null && this.startNoteTrack !== undefined) {
+        const first = this.song.events.find((e) => e.track === this.startNoteTrack && e.start >= start - 1e-6);
+        if (first) {
+          const len = this.secPerQuarter() * 1.4;
+          this.note(first, t0, len);
+          t0 += len + this.secPerQuarter() * 0.6;
+        }
+      }
       if (this.countIn) {
         const beats = Math.round(this.song.beatsPerBar) || 4;
         for (let b = 0; b < beats; b++) this.click(t0 + b * this.secPerQuarter(), b === 0);
@@ -149,6 +162,7 @@
       }
       this.scheduledTo = start;
       this.nextIndex = this.indexAt(start);
+      this.nextBeat = Math.ceil(start - 1e-6);
       this.playing = true;
       this.tick();
       this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -212,6 +226,17 @@
           if (e.start + dur > endPos) dur = endPos - e.start;
           this.note(e, this.timeAt(e.start), dur * this.secPerQuarter());
         }
+        // Metronome: a soft click on every beat (louder on the first beat of a bar).
+        if (this.metronome) {
+          const bpb = Math.round(this.song.beatsPerBar) || 4;
+          const first = this.song.measures.length > 1 ? this.song.measures[1] % bpb : 0; // pickup bars
+          while (this.nextBeat < until - 1e-6) {
+            if (this.nextBeat >= this.scheduledTo - 1e-6) {
+              this.click(this.timeAt(this.nextBeat), ((this.nextBeat - first) % bpb + bpb) % bpb === 0, 0.18);
+            }
+            this.nextBeat++;
+          }
+        }
         this.scheduledTo = Math.max(this.scheduledTo, until);
 
         if (horizonPos < endPos) break;
@@ -222,6 +247,7 @@
           this.anchorPos = this.loop.start;
           this.scheduledTo = this.loop.start;
           this.nextIndex = this.indexAt(this.loop.start);
+          this.nextBeat = Math.ceil(this.loop.start - 1e-6);
           continue;
         }
         const wait = Math.max(0, (endTime - this.ctx.currentTime) * 1000);
@@ -246,47 +272,63 @@
       if (!out) return;
       when = Math.max(when, ctx.currentTime);
 
-      // Soft "ooh/aah" choir tone: two detuned oscillators, gentle filter, vibrato.
+      // Three simple synthesized sounds (Settings → Practice & playback → Sound):
+      //   choir: soft "ooh" (two detuned oscillators, gentle filter, vibrato)
+      //   piano: bright attack that fades away
+      //   organ: steady pipe-organ-like tone (fundamental + octave)
+      const P = {
+        choir: { t1: "sawtooth", t2: "triangle", m1: 0.35, m2: 0.65, oct: 1, detune: 7, vib: 0.004, peak: 0.16, attack: 0.05, release: 0.12, cutoff: 2.2, decay: false },
+        piano: { t1: "triangle", t2: "sine", m1: 0.75, m2: 0.25, oct: 2, detune: 0, vib: 0, peak: 0.24, attack: 0.006, release: 0.18, cutoff: 4, decay: true },
+        organ: { t1: "sine", t2: "sine", m1: 0.62, m2: 0.38, oct: 2, detune: 0, vib: 0.0012, peak: 0.15, attack: 0.025, release: 0.07, cutoff: 3, decay: false },
+      }[this.sound] || null;
+      const s = P || { t1: "sawtooth", t2: "triangle", m1: 0.35, m2: 0.65, oct: 1, detune: 7, vib: 0.004, peak: 0.16, attack: 0.05, release: 0.12, cutoff: 2.2, decay: false };
+
       const env = ctx.createGain();
       const filter = ctx.createBiquadFilter();
       filter.type = "lowpass";
-      filter.frequency.value = Math.min(4200, 900 + freq * 2.2);
+      filter.frequency.value = Math.min(6000, 900 + freq * s.cutoff);
       filter.Q.value = 0.7;
 
       const o1 = ctx.createOscillator();
-      o1.type = "sawtooth";
+      o1.type = s.t1;
       o1.frequency.value = freq;
       const o2 = ctx.createOscillator();
-      o2.type = "triangle";
-      o2.frequency.value = freq;
-      o2.detune.value = 7;
+      o2.type = s.t2;
+      o2.frequency.value = freq * s.oct;
+      o2.detune.value = s.detune;
 
       const vib = ctx.createOscillator();
       vib.frequency.value = 5.2;
       const vibDepth = ctx.createGain();
       vibDepth.gain.value = 0;
       vibDepth.gain.setValueAtTime(0, when);
-      vibDepth.gain.linearRampToValueAtTime(freq * 0.004, when + Math.min(0.5, dur * 0.6));
+      vibDepth.gain.linearRampToValueAtTime(freq * s.vib, when + Math.min(0.5, dur * 0.6));
       vib.connect(vibDepth);
       vibDepth.connect(o1.frequency);
       vibDepth.connect(o2.frequency);
 
       const mix1 = ctx.createGain();
-      mix1.gain.value = 0.35;
+      mix1.gain.value = s.m1;
       const mix2 = ctx.createGain();
-      mix2.gain.value = 0.65;
+      mix2.gain.value = s.m2;
       o1.connect(mix1).connect(filter);
       o2.connect(mix2).connect(filter);
       filter.connect(env).connect(out);
 
-      const peak = 0.16;
-      const attack = 0.05;
-      const release = 0.12;
+      const peak = s.peak;
+      const attack = s.attack;
+      const release = s.release;
       const holdEnd = when + Math.max(attack, dur - 0.03);
       env.gain.setValueAtTime(0, when);
       env.gain.linearRampToValueAtTime(peak, when + attack);
-      env.gain.setValueAtTime(peak * 0.92, holdEnd);
-      env.gain.linearRampToValueAtTime(0, holdEnd + release);
+      if (s.decay) {
+        // piano: the note fades on its own while held
+        env.gain.setTargetAtTime(peak * 0.12, when + attack, 0.45);
+        env.gain.setTargetAtTime(0.0001, holdEnd, release / 3);
+      } else {
+        env.gain.setValueAtTime(peak * 0.92, holdEnd);
+        env.gain.linearRampToValueAtTime(0, holdEnd + release);
+      }
 
       const stopAt = holdEnd + release + 0.05;
       const voice = { env, oscs: [o1, o2, vib] };
@@ -295,13 +337,13 @@
       o1.onended = () => this.activeVoices.delete(voice);
     }
 
-    click(when, accent) {
+    click(when, accent, volume = 0.4) {
       const ctx = this.ctx;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.frequency.value = accent ? 1500 : 1000;
       g.gain.setValueAtTime(0.0001, when);
-      g.gain.exponentialRampToValueAtTime(0.4, when + 0.002);
+      g.gain.exponentialRampToValueAtTime(accent ? volume : volume * 0.7, when + 0.002);
       g.gain.exponentialRampToValueAtTime(0.0001, when + 0.06);
       o.connect(g).connect(ctx.destination);
       o.start(when);

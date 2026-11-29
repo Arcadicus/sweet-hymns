@@ -45,9 +45,24 @@ because the browser blocks local scripts.
   get their own group at the top of the library.
 - **Saved backgrounds**: bookmark button saves the current photo; with 2+ saved, shuffle
   only cycles through your saved ones. Download button uses Unsplash's official download link.
+- **Default background**: on for new visitors, showing Miroslav Hradel's field photo from a
+  local copy (`img/default-bg.jpg`), which is also the fallback if Unsplash can't be reached.
+  Each browser remembers its chosen photo (and it syncs when signed in).
 - **Nature backgrounds**: the photo button in the top bar turns on a landscape photo from
   Unsplash (22 hand-picked, free-license photos in `js/backgrounds.js`, each credited to its
   photographer); the shuffle button next to it shows a different one.
+
+## Settings, sharing & shortcuts
+
+- **Settings page** (gear icon): appearance, backgrounds (with a saved-photos gallery),
+  sheet music, practice & playback, account, about. Code: `js/settings.js`; every setting has
+  a default in `PREF_DEFAULTS` (`js/app.js`) and syncs to the account when signed in.
+- **Shareable links**: `…/sweet-hymns/#amazing-grace` opens that hymn; share button by the title.
+- **Keyboard**: Space, ← →, Home, L, F, M, + −, `?` for the list.
+- **Verse picker** on multi-verse hymns; **drag across bars** to loop them.
+- **Phones**: pinch the music to resize notes, swipe from the left edge for the library.
+
+See **ROADMAP.md** for what's next.
 
 ## Accounts (optional, Phase 1)
 
