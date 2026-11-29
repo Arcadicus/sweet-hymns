@@ -31,6 +31,7 @@ Live at **https://arcadicus.github.io/sweet-hymns/**
 - Verse picker for multi-verse hymns (chorus always shown)
 - Drag across bars to loop them (phone: press and hold, then drag)
 - Phone: pinch the music to resize notes, compact play bar, bigger tap targets, swipe the library
+- Smart word spacing slider (live over the music, words never overlap) · Isolate 🎯 a voice
 
 ## 🔜 Next
 

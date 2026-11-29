@@ -13,7 +13,7 @@
     // Backgrounds
     bgOn: true, veil: 100, shuffleFrom: "all",
     // Sheet music
-    noteSize: 100, lyricsDefault: "all", showVoiceNames: true, showCursor: true,
+    noteSize: 100, spacing: 100, lyricsDefault: "all", showVoiceNames: true, showCursor: true,
     autoScroll: true, scrollPos: "top",
     // Practice & playback
     myVoice: "", focusLevel: 22, countInDefault: false, startNote: false, sound: "choir", metronome: false,
@@ -72,6 +72,7 @@
       case "startNote": case "myVoice": updateStartNote(); break;
       case "shuffleFrom": refreshBgSave(); break;
       case "noteSize": setNoteSize(v, false); break;
+      case "spacing": relayoutSoon(); if ($("tunerSlider")) { $("tunerSlider").value = v; $("tunerOut").textContent = v + "%"; } break;
       case "bgOn": if (v !== document.body.classList.contains("has-photo")) setBackground(v); break;
       case "wide": if (v !== root.classList.contains("wide")) setWide(v); break;
       case "voicesOpen": setVoicesOpen(v); break;
@@ -278,6 +279,60 @@
     return osmd;
   }
 
+  // ---------------- smart word spacing ----------------
+  // Draw the score, then check every pair of neighbouring sung words. If any touch,
+  // raise the minimum gap between words and redraw, until nothing touches. Only bars
+  // with crowded words get wider; the rest keep the tight spacing you chose.
+  const LYRIC_GAP = 0.55; // starting minimum gap between words (score units)
+  function lyricCollisions() {
+    const texts = [...document.querySelectorAll("#score svg text")];
+    // Sung words are the most common text size and never italic; labels, bar
+    // numbers and directions like "Refrain" differ, so they're left out.
+    const sizes = new Map();
+    texts.forEach((t) => { const f = t.getAttribute("font-size"); sizes.set(f, (sizes.get(f) || 0) + 1); });
+    const lyricSize = [...sizes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const rows = new Map();
+    texts.forEach((el) => {
+      const s = el.textContent.trim();
+      if (el.getAttribute("font-size") !== lyricSize || el.getAttribute("font-style") === "italic") return;
+      if (!s || /^[-–—_]+$/.test(s) || /^\d+$/.test(s)) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width) return;
+      const k = Math.round(r.top / 2); // words on the same lyric line share a top edge
+      if (!rows.has(k)) rows.set(k, []);
+      rows.get(k).push(r);
+    });
+    let hits = 0;
+    rows.forEach((row) => {
+      row.sort((a, b) => a.left - b.left);
+      // Words must keep at least a small visible gap (3px), not just avoid touching.
+      for (let i = 1; i < row.length; i++) if (row[i].left < row[i - 1].right + 3) hits++;
+    });
+    return hits;
+  }
+  let effectiveSpacing = 100; // the spacing actually used after the no-overlap check
+  function renderSettled() {
+    const rules = osmd.EngravingRules;
+    rules.HorizontalBetweenLyricsDistance = LYRIC_GAP;
+    osmd.render();
+    let eased = 0;
+    for (let i = 0; i < 8 && lyricCollisions() > 0; i++) {
+      if (rules.HorizontalBetweenLyricsDistance < 1.2) {
+        rules.HorizontalBetweenLyricsDistance += 0.35;  // first: more room only where words crowd
+      } else {
+        rules.VoiceSpacingMultiplierVexflow *= 1.06;    // then: ease the overall spacing a little
+        rules.VoiceSpacingAddendVexflow *= 1.06;
+        eased++;
+      }
+      osmd.render();
+    }
+    effectiveSpacing = Math.round((rules.VoiceSpacingMultiplierVexflow / 0.85) * 100);
+    const chosen = pref("spacing");
+    $("tunerHint").textContent = eased && effectiveSpacing > chosen
+      ? `This hymn's words need at least ${effectiveSpacing}% here, so that's what's shown.`
+      : "";
+  }
+
   // On wide screens, leave a gutter left of the voice names so their
   // icon toolbars can sit beside them. Returns true if anything changed.
   function isDark() {
@@ -303,7 +358,7 @@
   function rethemeScore() {
     if (!osmd || !osmd.Sheet || !song) return;
     applyScoreColors();
-    osmd.render();
+    renderSettled();
     osmd.cursor.show();
     collectCursorStamps();
     syncCursor(player.position());
@@ -328,9 +383,18 @@
     const zoom = Math.round((w < 600 ? 0.72 : 1) * noteScale * 100) / 100;
     const margin = 3; // small left margin (score units, ~10px each); voice toolbars float outside the panel
     const rules = osmd.EngravingRules;
-    const changed = osmd.zoom !== zoom || rules.PageLeftMargin !== margin;
+    // Word spacing (Settings → Sheet music): tightens the space between NOTES. The
+    // sung words keep a fixed minimum gap (HorizontalBetweenLyricsDistance), so a bar
+    // whose words would collide stops shrinking there while roomier bars keep tightening.
+    const sp = pref("spacing") / 100;
+    const mult = Math.round(0.85 * sp * 1000) / 1000;   // library defaults: 0.85 and 3.0
+    const addend = Math.round(3.0 * sp * 1000) / 1000;
+    const changed = osmd.zoom !== zoom || rules.PageLeftMargin !== margin ||
+      rules.VoiceSpacingMultiplierVexflow !== mult || rules.VoiceSpacingAddendVexflow !== addend;
     osmd.zoom = zoom;
     rules.PageLeftMargin = margin;
+    rules.VoiceSpacingMultiplierVexflow = mult;
+    rules.VoiceSpacingAddendVexflow = addend;
     return changed;
   }
 
@@ -344,7 +408,7 @@
       const svg = document.querySelector("#score svg");
       const misfit = svg && Math.abs(parseFloat(svg.getAttribute("width")) - $("score").clientWidth) > 40;
       if (applyLayoutRules() || misfit) {
-        osmd.render();
+        renderSettled();
         osmd.cursor.show();
         collectCursorStamps();
         syncCursor(player.position());
@@ -581,7 +645,7 @@
       applyLayoutRules();
       applyScoreColors();
       hidden.clear();
-      osmd.render();
+      renderSettled();
       osmd.cursor.show();
       collectCursorStamps();
       syncCursor(player.position());
@@ -675,7 +739,7 @@
     if (!visible && visibleCount <= 1) return false;
     inst.Visible = visible;
     if (visible) hidden.delete(instrumentIndex); else hidden.add(instrumentIndex);
-    osmd.render();
+    renderSettled();
     osmd.cursor.show();
     collectCursorStamps();
     syncCursor(player.position());
@@ -745,7 +809,7 @@
     refreshLabelTools();
   }
 
-  const ICONS = { focus: "🔍", solo: "🎧", mute: "🔇", volume: "🔊", eye: "👁" };
+  const ICONS = { focus: "🔍", isolate: "🎯", solo: "🎧", mute: "🔇", volume: "🔊", eye: "👁" };
 
   function buildToolbar(tracks, x, y, rect) {
     const bar = document.createElement("div");
@@ -759,6 +823,7 @@
       row.innerHTML = `
         ${tracks.length > 1 ? `<span class="tool-name"></span>` : ""}
         <button class="tool" data-act="focus" title="Focus: this voice loud, others soft" aria-label="Focus ${t.name}">${ICONS.focus}</button>
+        <button class="tool" data-act="isolate" title="Isolate: only this voice, other staves hidden" aria-label="Isolate ${t.name}">${ICONS.isolate}</button>
         <button class="tool" data-act="solo" title="Solo: only this voice" aria-label="Solo ${t.name}">${ICONS.solo}</button>
         <button class="tool" data-act="mute" title="Mute this voice" aria-label="Mute ${t.name}">${ICONS.mute}</button>
         <span class="vol-wrap">
@@ -771,6 +836,7 @@
       const nm = row.querySelector(".tool-name");
       if (nm) nm.textContent = t.name;
       row.querySelector('[data-act="focus"]').onclick = () => toggleFocus(t.id);
+      row.querySelector('[data-act="isolate"]').onclick = () => toggleIsolate(t.id);
       row.querySelector('[data-act="solo"]').onclick = () => toggleSolo(t.id);
       row.querySelector('[data-act="mute"]').onclick = () => toggleMute(t.id);
       const volBtn = row.querySelector('[data-act="volume"]');
@@ -789,7 +855,7 @@
     // Place it left of the name, even outside the panel, when the screen has
     // room there; otherwise just above the name.
     const layerW = $("labelLayer").clientWidth;
-    const estW = 4 * 34 + 14 + (tracks.length > 1 ? 70 : 0);
+    const estW = 5 * 34 + 14 + (tracks.length > 1 ? 70 : 0);
     const estH = tracks.length * 36 + 8;
     if (rect.left - estW - 8 >= 4) {
       bar.style.left = `${x - estW - 8}px`;
@@ -819,6 +885,7 @@
       const id = +row.dataset.track;
       const st = player.trackState[id];
       row.querySelector('[data-act="focus"]').setAttribute("aria-pressed", focusTrack === id);
+      row.querySelector('[data-act="isolate"]').setAttribute("aria-pressed", isolateTrack === id);
       row.querySelector('[data-act="solo"]').setAttribute("aria-pressed", st.solo);
       row.querySelector('[data-act="mute"]').setAttribute("aria-pressed", st.mute);
       const v = Math.round(st.volume * 100);
@@ -859,6 +926,7 @@
 
   // ---------------- voice actions (shared by cards and score toolbar) ----------------
   function toggleSolo(id) {
+    clearIsolate();
     clearFocus();
     player.setTrack(id, { solo: !player.trackState[id].solo });
     refreshVoices();
@@ -867,7 +935,42 @@
     player.setTrack(id, { mute: !player.trackState[id].mute });
     refreshVoices();
   }
+
+  // Isolate 🎯: hear only this voice AND hide every other staff, so more of your
+  // line fits on screen. If two voices share a staff (hymnal style), that staff stays.
+  let isolateTrack = null;
+  function showOnlyStaff(partIndex) {
+    if (!osmd || !osmd.Sheet) return;
+    hidden.clear();
+    osmd.Sheet.Instruments.forEach((inst, i) => {
+      inst.Visible = partIndex === null || i === partIndex;
+      if (!inst.Visible) hidden.add(i);
+    });
+    rethemeScore(); // redraws and re-measures the score
+  }
+  function clearIsolate() {
+    if (isolateTrack === null) return;
+    const id = isolateTrack;
+    isolateTrack = null;
+    player.setTrack(id, { solo: false });
+    showOnlyStaff(null);
+  }
+  function toggleIsolate(id) {
+    if (isolateTrack === id) { clearIsolate(); refreshVoices(); return; }
+    clearIsolate();
+    clearFocus();
+    song.tracks.forEach((o) => player.setTrack(o.id, { solo: o.id === id, mute: false }));
+    isolateTrack = id;
+    const t = song.tracks[id];
+    showOnlyStaff(t.partIndex);
+    refreshVoices();
+    const sharers = song.tracks.filter((o) => o.partIndex === t.partIndex)
+      .sort((a, b) => b.avgMidi - a.avgMidi).map((o) => o.name); // e.g. "Tenor/Bass"
+    toast(sharers.length > 1 ? `Hearing ${t.name} only · showing the ${sharers.join("/")} staff` : `Hearing and showing ${t.name} only`);
+  }
+
   function toggleFocus(id) {
+    clearIsolate();
     if (focusTrack === id) clearFocus();
     else {
       focusTrack = id;
@@ -900,6 +1003,7 @@
         <span class="voice-name"></span>
         <span class="voice-btns">
           <button class="ico" data-act="focus" aria-pressed="false" title="Focus: this voice loud, others soft" aria-label="Focus ${t.name}">${ICONS.focus}</button>
+          <button class="ico" data-act="isolate" aria-pressed="false" title="Isolate: only this voice, other staves hidden" aria-label="Isolate ${t.name}">${ICONS.isolate}</button>
           <button class="ico" data-act="solo" aria-pressed="false" title="Solo: only this voice" aria-label="Solo ${t.name}">${ICONS.solo}</button>
           <button class="ico" data-act="mute" aria-pressed="false" title="Mute this voice" aria-label="Mute ${t.name}">${ICONS.mute}</button>
           ${t.ownsInstrument ? `<button class="ico" data-act="eye" aria-pressed="true" title="Show or hide this staff" aria-label="Show ${t.name} staff">${ICONS.eye}</button>` : ""}
@@ -910,6 +1014,7 @@
       card.querySelector('[data-act="solo"]').onclick = () => toggleSolo(t.id);
       card.querySelector('[data-act="mute"]').onclick = () => toggleMute(t.id);
       card.querySelector('[data-act="focus"]').onclick = () => toggleFocus(t.id);
+      card.querySelector('[data-act="isolate"]').onclick = () => toggleIsolate(t.id);
       card.querySelector("input").oninput = (e) => setVolume(t.id, e.target.value / 100);
       const eye = card.querySelector('[data-act="eye"]');
       if (eye) {
@@ -937,6 +1042,7 @@
       card.querySelector('[data-act="solo"]').setAttribute("aria-pressed", st.solo);
       card.querySelector('[data-act="mute"]').setAttribute("aria-pressed", st.mute);
       card.querySelector('[data-act="focus"]').setAttribute("aria-pressed", focusTrack === id);
+      card.querySelector('[data-act="isolate"]').setAttribute("aria-pressed", isolateTrack === id);
       card.querySelector("input").value = Math.round(st.volume * 100);
       const eye = card.querySelector('[data-act="eye"]');
       if (eye) eye.setAttribute("aria-pressed", !hidden.has(t.partIndex));
@@ -1010,6 +1116,7 @@
       xml = entry.xml || (await entry.getXml()); // may be a file fetched from scores/
       const parsed = window.MusicXMLParser.parse(xml);
       song = { ...entry, ...parsed, xml };
+      isolateTrack = null; // a new score starts with every staff showing
     } catch (e) {
       console.error(e);
       $("scoreStatus").className = "score-status error";
@@ -1146,8 +1253,10 @@
   };
   $("resetMix").onclick = () => {
     if (!song) return;
+    clearIsolate();
     focusTrack = null;
     song.tracks.forEach((t) => player.setTrack(t.id, { volume: 1, mute: false, solo: false }));
+    if (hidden.size) showOnlyStaff(null); // bring back any staves hidden with 👁
     refreshVoices();
   };
   $("search").oninput = (e) => renderLibrary(e.target.value);
@@ -1180,6 +1289,10 @@
     $("noteSize").value = pct;
     $("noteSizeOut").textContent = pct + "%";
     if (persist) store.set("noteSize", pct);
+    relayoutSoon();
+  }
+  // Redraw the score shortly after a size/spacing change (many slider steps -> one redraw).
+  function relayoutSoon() {
     clearTimeout(noteTimer);
     noteTimer = setTimeout(() => {
       if (!osmd || !osmd.Sheet || !song) return;
@@ -1188,7 +1301,7 @@
       const svg = document.querySelector("#score svg");
       const misfit = svg && Math.abs(parseFloat(svg.getAttribute("width")) - $("score").clientWidth) > 40;
       if (applyLayoutRules() || misfit) {
-        osmd.render();
+        renderSettled();
         osmd.cursor.show();
         collectCursorStamps();
         syncCursor(player.position());
@@ -1197,6 +1310,26 @@
   }
   let noteTimer = 0;
   $("noteSize").oninput = (e) => setNoteSize(+e.target.value);
+
+  // ---------------- word spacing tuner (floats over the music) ----------------
+  function openTuner() {
+    const v = pref("spacing");
+    $("tunerSlider").value = v;
+    $("tunerOut").textContent = v + "%";
+    $("tuner").hidden = false;
+    // Bring the music into view so the change can be seen as you slide.
+    const card = document.querySelector(".score-card");
+    const top = card.getBoundingClientRect().top + window.scrollY - $("topbar").getBoundingClientRect().bottom - 12;
+    window.scrollTo({ top: Math.max(0, top), behavior: pref("reduceMotion") ? "auto" : "smooth" });
+    setTimeout(() => $("tunerSlider").focus(), 50);
+  }
+  const setSpacing = (v) => setPref("spacing", Math.max(55, Math.min(130, v)));
+  $("tunerSlider").oninput = (e) => setSpacing(+e.target.value);
+  $("tunerLess").onclick = () => setSpacing(pref("spacing") - 5);
+  $("tunerMore").onclick = () => setSpacing(pref("spacing") + 5);
+  $("tunerReset").onclick = () => setSpacing(100);
+  $("tunerDone").onclick = () => { $("tuner").hidden = true; toast("Word spacing " + pref("spacing") + "% saved"); };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("tuner").hidden) $("tuner").hidden = true; });
   window.addEventListener("wheel", (e) => {
     if (!e.ctrlKey) return;
     e.preventDefault(); // stop the browser's page zoom
@@ -1373,6 +1506,7 @@
     },
     toast,
     openHelp: () => openModal("helpModal"),
+    openTuner,
   };
 
   // ---------------- dialogs: welcome & keyboard help ----------------
@@ -1434,6 +1568,11 @@
         const t = myVoiceTrack();
         if (!t) { toast("Choose your voice in Settings first"); break; }
         toggleFocus(t.id); break;
+      }
+      case "i": case "I": {
+        const t = myVoiceTrack();
+        if (!t) { toast("Choose your voice in Settings first"); break; }
+        toggleIsolate(t.id); break;
       }
       case "+": case "=": setTempo(Math.min(160, +$("tempo").value + 5)); toast("Tempo " + $("tempo").value); break;
       case "-": case "_": setTempo(Math.max(40, +$("tempo").value - 5)); toast("Tempo " + $("tempo").value); break;

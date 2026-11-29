@@ -60,6 +60,12 @@ because the browser blocks local scripts.
 - **Shareable links**: `…/sweet-hymns/#amazing-grace` opens that hymn; share button by the title.
 - **Keyboard**: Space, ← →, Home, L, F, M, + −, `?` for the list.
 - **Verse picker** on multi-verse hymns; **drag across bars** to loop them.
+- **Word spacing** (Settings → Sheet music → "adjust on the music"): a slider that floats
+  over the score. After every redraw the app checks neighbouring words; where they'd
+  touch it widens just those bars (then, if needed, eases the overall spacing), so words
+  never overlap.
+- **Isolate 🎯** (voice strip / score toolbar / key `I`): hear only that voice and hide the
+  other staves, so more of your line fits on screen.
 - **Phones**: pinch the music to resize notes, swipe from the left edge for the library.
 
 See **ROADMAP.md** for what's next.

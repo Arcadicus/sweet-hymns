@@ -66,6 +66,15 @@
     return g;
   }
 
+  // Word spacing is adjusted live on top of the music, so you can see the effect.
+  function spacingButton() {
+    const val = el("span", { class: "sync-state" });
+    const sync = () => (val.textContent = P.get("spacing") + "%");
+    refreshers.push(sync); sync();
+    return el("div", { class: "slider" }, val,
+      el("button", { class: "pill accent", type: "button", onclick: () => { closeSettings(); App.openTuner(); } }, "adjust on the music"));
+  }
+
   // ---------- backgrounds gallery ----------
   const B = window.Backgrounds;
   function photo(i) { return B.get(i); }
@@ -174,6 +183,7 @@
     ]],
     ["sheet", "Sheet music", () => [
       row("Notes size", "Also: Ctrl + scroll on a computer, pinch on a phone.", slider("noteSize", 50, 200, 5, (v) => v + "%", "Notes size")),
+      row("Word spacing", "Tighter fits more bars per line; words never overlap.", spacingButton()),
       row("Lyrics on multi-verse hymns", "You can still pick a verse on each hymn.", segmented("lyricsDefault", [["all", "all verses"], ["first", "first verse"]], "Lyrics")),
       row("Voice names on the score", "Soprano, Alto… at the start of each line.", toggle("showVoiceNames", "Voice names")),
       row("Playing-note highlight", "The colored bar that follows the music.", toggle("showCursor", "Highlight")),

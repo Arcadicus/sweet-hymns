@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@0,200;0,300;0,400;0,500;1,200;1,300&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=31">
+  <link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
   <div class="backdrop" aria-hidden="true">
@@ -262,6 +262,7 @@
         <dt><kbd>Home</kbd></dt><dd>Back to the start</dd>
         <dt><kbd>L</kbd></dt><dd>Loop on / off</dd>
         <dt><kbd>F</kbd></dt><dd>Focus my voice</dd>
+        <dt><kbd>I</kbd></dt><dd>Isolate my voice (only my staff)</dd>
         <dt><kbd>M</kbd></dt><dd>Mute my voice (sing along)</dd>
         <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Tempo faster / slower</dd>
         <dt><kbd>Ctrl</kbd> + scroll</dt><dd>Bigger / smaller notes</dd>
@@ -272,6 +273,21 @@
     </div>
   </div>
 
+  <!-- Word spacing, adjusted live over the music (opened from Settings → Sheet music) -->
+  <div class="tuner" id="tuner" role="dialog" aria-label="Word spacing" hidden>
+    <div class="tuner-row">
+      <span class="tuner-title">Word spacing</span>
+      <button class="step" id="tunerLess" aria-label="Tighter">−</button>
+      <input type="range" id="tunerSlider" min="55" max="130" step="5" value="100" aria-label="Word spacing">
+      <button class="step" id="tunerMore" aria-label="Looser">+</button>
+      <output id="tunerOut">100%</output>
+      <button class="text-btn" id="tunerReset" title="Back to 100%">reset</button>
+      <button class="pill accent" id="tunerDone">done</button>
+    </div>
+    <small>Lower is tighter. Words never overlap: crowded spots keep a minimum gap automatically.</small>
+    <small class="tuner-hint" id="tunerHint" aria-live="polite"></small>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.4/build/opensheetmusicdisplay.min.js"></script>
@@ -280,8 +296,8 @@
   <script src="js/musicxml.js?v=28"></script>
   <script src="js/player.js?v=28"></script>
   <script src="js/config.js?v=28"></script>
-  <script src="js/app.js?v=31"></script>
+  <script src="js/app.js?v=36"></script>
   <script src="js/account.js?v=28"></script>
-  <script src="js/settings.js?v=28"></script>
+  <script src="js/settings.js?v=32"></script>
 </body>
 </html>
