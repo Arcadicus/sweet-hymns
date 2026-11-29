@@ -1,0 +1,9 @@
+# Files Git should never save or upload
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log
+# Local-only notes or secrets, if you ever make any (never put secret keys in the project!)
+*.local
+.env
+.env.*
