@@ -35,7 +35,11 @@
     id: h.id, title: h.title, subtitle: h.subtitle, credits: h.credits, tags: h.tags,
     sources: h.sources || [], videos: h.videos || [], noScore: !!h.noScore,
     gambrel: !!h.gambrel, rights: h.rights || "public",
-    getXml: h.noScore ? null : () => window.HymnLibrary.toMusicXML(h),
+    // Built-in hymns are either written in hymns.js (converted to MusicXML here)
+    // or shipped as ready-made MusicXML files in scores/ (loaded on demand).
+    getXml: h.noScore ? null
+      : h.scoreFile ? () => fetch(h.scoreFile).then((r) => { if (!r.ok) throw new Error("Couldn't load " + h.scoreFile); return r.text(); })
+      : () => window.HymnLibrary.toMusicXML(h),
   }));
   let currentId = null;
 
@@ -732,7 +736,7 @@
     document.body.classList.remove("no-score");
     let xml;
     try {
-      xml = entry.xml || entry.getXml();
+      xml = entry.xml || (await entry.getXml()); // may be a file fetched from scores/
       const parsed = window.MusicXMLParser.parse(xml);
       song = { ...entry, ...parsed, xml };
     } catch (e) {

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Option A: quarter note whose stem is the upright of a cross -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7a95a"/>
+      <stop offset="1" stop-color="#df6a33"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#g)"/>
+  <!-- upright (note stem) -->
+  <rect x="33" y="9" width="4.5" height="37" rx="2.2" fill="#fff"/>
+  <!-- crossbar -->
+  <rect x="24.5" y="19" width="21.5" height="4.5" rx="2.2" fill="#fff"/>
+  <!-- notehead -->
+  <ellipse cx="27.6" cy="45.2" rx="9.6" ry="6.8" transform="rotate(-22 27.6 45.2)" fill="#fff"/>
+</svg>

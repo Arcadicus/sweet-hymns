@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Sweet Hymns: an eighth note whose notehead is a heart, on KlangFlow green -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34c07f"/>
+      <stop offset="1" stop-color="#1a8a55"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#g)"/>
+  <!-- stem -->
+  <rect x="35" y="13" width="4" height="27" rx="2" fill="#fff"/>
+  <!-- flag -->
+  <path d="M38.5 13c1.5 6.5 12 8.5 10.5 19.5-1.2-5.6-5.8-8.4-10.5-9.2z" fill="#fff"/>
+  <!-- heart notehead -->
+  <path d="M25.5 33.5c-4.4-4.6-12.1-1.6-11.5 4.7.5 5.2 7.2 9.4 11.5 12.8 4.3-3.4 11-7.6 11.5-12.8.6-6.3-7.1-9.3-11.5-4.7z" fill="#fff"/>
+</svg>

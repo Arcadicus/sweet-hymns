@@ -208,7 +208,8 @@ html.wide { --content-w: calc(100vw - 40px); }
   margin: 10px 12px 0; padding: 8px 12px;
   display: flex; align-items: center; gap: 10px;
 }
-.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 9px; }
+.brand-logo { width: 26px; height: 26px; flex: none; } /* hand-cut edges, so no rounding */
 .brand-name { font-size: 19px; font-weight: 400; letter-spacing: 0.01em; }
 .brand-sub { color: var(--muted); font-size: 13px; font-style: italic; font-weight: 200; }
 .now { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -25,6 +25,87 @@
     return Array.from(el.children).filter((c) => c.tagName === tag);
   }
 
+  /*
+   * Hymnals print two voices per staff (soprano + alto, tenor + bass) and,
+   * wherever they move together, write them as ONE chord on one stem, or as a
+   * single note when both sing the same pitch. Untangle that so each singer
+   * gets a complete line:
+   *   - two notes on one stem      -> top note to the upper voice, bottom to the lower
+   *   - one lone note, other voice
+   *     not still holding a note   -> both voices sing it (unison)
+   * A staff written entirely as chords (one voice) is split into two voices.
+   */
+  function splitSharedStaves(tracks, events) {
+    const EPS = 1e-6;
+    const parts = new Map();
+    tracks.forEach((t) => {
+      if (!parts.has(t.partIndex)) parts.set(t.partIndex, []);
+      parts.get(t.partIndex).push(t);
+    });
+
+    parts.forEach((pts, partIndex) => {
+      if (pts.length > 2) return;
+      const ids = new Set(pts.map((t) => t.id));
+      const mine = events.filter((e) => ids.has(e.track));
+      const onsets = new Map();
+      mine.forEach((e) => {
+        const k = e.start.toFixed(4);
+        if (!onsets.has(k)) onsets.set(k, []);
+        onsets.get(k).push(e);
+      });
+
+      if (pts.length === 1) {
+        // Only split a single-voice staff if it is mostly two-note chords.
+        let chordy = 0;
+        onsets.forEach((g) => { if (new Set(g.map((e) => e.midi)).size >= 2) chordy++; });
+        if (chordy < onsets.size * 0.3) return;
+        const t0 = pts[0];
+        const extra = { id: tracks.length, key: t0.key + "|lower", partIndex, voice: t0.voice + "b", partName: t0.partName, partAbbr: t0.partAbbr, sum: 0, count: 0 };
+        tracks.push(extra);
+        pts = [t0, extra];
+      }
+
+      // Which voice is higher overall?
+      const avg = (id) => {
+        const n = mine.filter((e) => e.track === id);
+        return n.length ? n.reduce((s, e) => s + e.midi, 0) / n.length : -1;
+      };
+      const [upper, lower] = avg(pts[0].id) >= avg(pts[1].id) ? [pts[0].id, pts[1].id] : [pts[1].id, pts[0].id];
+
+      const out = [];
+      const busyUntil = { [upper]: -1, [lower]: -1 };
+      const add = (e, track) => {
+        out.push({ track, midi: e.midi, start: e.start, dur: e.dur });
+        busyUntil[track] = Math.max(busyUntil[track], e.start + e.dur);
+      };
+      [...onsets.keys()].sort((a, b) => a - b).forEach((k) => {
+        const group = onsets.get(k).sort((a, b) => b.midi - a.midi); // high to low
+        const tracksHere = new Set(group.map((e) => e.track));
+        const s = group[0].start;
+        if (tracksHere.size >= 2) {
+          // Both voices wrote their own notes: keep the highest for upper, lowest for lower.
+          const up = group.filter((e) => e.track === upper);
+          const lo = group.filter((e) => e.track === lower);
+          add(up[0], upper);
+          add(lo[lo.length - 1], lower);
+        } else if (group.length >= 2) {
+          add(group[0], upper);                 // chord on one stem
+          add(group[group.length - 1], lower);
+        } else {
+          const e = group[0];
+          const other = e.track === upper ? lower : upper;
+          add(e, e.track);
+          if (busyUntil[other] <= s + EPS) add(e, other); // unison: both sing it
+        }
+      });
+
+      // Replace this staff's events with the untangled ones.
+      for (let i = events.length - 1; i >= 0; i--) if (ids.has(events[i].track)) events.splice(i, 1);
+      events.push(...out);
+    });
+    events.sort((a, b) => a.start - b.start || a.track - b.track);
+  }
+
   function parse(xmlString) {
     const doc = new DOMParser().parseFromString(xmlString, "application/xml");
     if (doc.querySelector("parsererror")) throw new Error("This file is not valid MusicXML.");
@@ -133,15 +214,24 @@
 
     if (!events.length) throw new Error("No notes found in this file.");
 
+    const tracks = Array.from(trackMap.values());
+    splitSharedStaves(tracks, events);
+    tracks.forEach((t) => {
+      const mine = events.filter((e) => e.track === t.id);
+      t.count = mine.length;
+      t.avgMidi = mine.length ? mine.reduce((s, e) => s + e.midi, 0) / mine.length : 0;
+    });
     // Name the tracks. Four tracks = treat as SATB, ordered high to low.
-    const tracks = Array.from(trackMap.values()).map((t) => ({ ...t, avgMidi: t.sum / t.count }));
     const byPitch = [...tracks].sort((a, b) => b.avgMidi - a.avgMidi);
     const partTrackCount = {};
     tracks.forEach((t) => (partTrackCount[t.partIndex] = (partTrackCount[t.partIndex] || 0) + 1));
     byPitch.forEach((t, i) => {
-      const generic = SATB.find((n) => t.partName.toLowerCase().startsWith(n.toLowerCase()));
-      if (generic) t.name = generic;
-      else if (tracks.length === 4) t.name = SATB[i];
+      // A staff's own name ("Soprano") only names the voice if it's the staff's ONLY voice;
+      // a staff called "Soprano" that also carries the alto line must not name both "Soprano".
+      const generic = partTrackCount[t.partIndex] === 1 &&
+        SATB.find((n) => t.partName.toLowerCase().startsWith(n.toLowerCase()));
+      if (tracks.length === 4) t.name = SATB[i];
+      else if (generic) t.name = generic;
       else t.name = partTrackCount[t.partIndex] > 1 ? `${t.partName} (voice ${t.voice})` : t.partName;
       // A track can be shown/hidden on the score only if it owns its whole staff group.
       t.ownsInstrument = partTrackCount[t.partIndex] === 1;

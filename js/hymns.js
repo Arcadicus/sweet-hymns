@@ -173,14 +173,17 @@
     // ---- Sung by The Singing Gambrel Homestead (from their public Facebook reel captions) ----
     {
       id: "nothing-but-the-blood",
-      noScore: true,
+      scoreFile: "scores/nothing-but-the-blood.musicxml",
       gambrel: true,
       title: "Nothing but the Blood",
       subtitle: "What can wash away my sin?",
-      credits: ["Words & music: Robert Lowry, 1876 (public domain)"],
+      credits: [
+        "Words & music: Robert Lowry, 1876 (public domain)",
+        "Four-part score: Timeless Truths Free Online Library",
+      ],
       sources: [
+        { label: "Timeless Truths: this score (PDF, MIDI, MusicXML)", url: "https://library.timelesstruths.org/music/Nothing_but_the_Blood/" },
         { label: "Hymnary.org: search this hymn", url: "https://hymnary.org/search?qu=%22nothing%20but%20the%20blood%22" },
-        { label: "Open Hymnal Project: free scores", url: "https://openhymnal.org/" },
       ],
       videos: [
         { label: "The Singing Gambrel Homestead (Facebook reel)", url: "https://www.facebook.com/reel/1627668505506552/" },
@@ -190,14 +193,17 @@
     },
     {
       id: "count-your-blessings",
-      noScore: true,
+      scoreFile: "scores/count-your-blessings.musicxml",
       gambrel: true,
       title: "Count Your Blessings",
       subtitle: "When upon life's billows you are tempest-tossed",
-      credits: ["Text: Johnson Oatman Jr., 1897 (public domain)", "Tune: Edwin O. Excell, 1897 (public domain)"],
+      credits: [
+        "Text: Johnson Oatman Jr., 1897 · Tune: BLESSINGS, Edwin O. Excell, 1897 (public domain)",
+        "Four-part score: Timeless Truths Free Online Library",
+      ],
       sources: [
+        { label: "Timeless Truths: this score (PDF, MIDI, MusicXML)", url: "https://library.timelesstruths.org/music/Count_Your_Blessings/" },
         { label: "Hymnary.org: search this hymn", url: "https://hymnary.org/search?qu=%22count%20your%20blessings%22" },
-        { label: "Open Hymnal Project: free scores", url: "https://openhymnal.org/" },
       ],
       videos: [
         { label: "The Singing Gambrel Homestead (Facebook reel)", url: "https://www.facebook.com/reel/1886838902346026/" },
