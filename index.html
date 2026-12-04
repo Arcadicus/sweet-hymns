@@ -17,12 +17,16 @@
       if (g("glass") !== null) r.style.setProperty("--glass-m", g("glass") / 100);
       if (g("veil") !== null) r.style.setProperty("--veil-m", g("veil") / 100);
       if (g("uiScale") !== null) r.style.setProperty("--ui-zoom", g("uiScale") / 100);
+      // Lite mode (no glass blur) on phones/slower devices, unless set otherwise in Settings.
+      var p = g("performance") || "auto";
+      var weak = window.matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+      if (p === "smooth" || (p === "auto" && weak)) r.classList.add("lite");
     } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@0,200;0,300;0,400;0,500;1,200;1,300&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=34">
+  <link rel="stylesheet" href="styles.css?v=38">
 </head>
 <body>
   <div class="backdrop" aria-hidden="true">
@@ -296,8 +300,8 @@
   <script src="js/musicxml.js?v=28"></script>
   <script src="js/player.js?v=28"></script>
   <script src="js/config.js?v=28"></script>
-  <script src="js/app.js?v=37"></script>
+  <script src="js/app.js?v=38"></script>
   <script src="js/account.js?v=28"></script>
-  <script src="js/settings.js?v=32"></script>
+  <script src="js/settings.js?v=38"></script>
 </body>
 </html>

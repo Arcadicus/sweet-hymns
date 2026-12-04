@@ -763,3 +763,22 @@ a.pill { text-decoration: none; display: inline-block; }
 
 .tuner small.tuner-hint { color: var(--accent); }
 .tuner small.tuner-hint:empty { display: none; }
+
+/* =====================================================================
+   Lite mode (Settings → Appearance → Performance). Frosted-glass blur makes
+   phones redo heavy work for every scrolled frame, so in lite mode panels are
+   simply a little more solid instead, and the photo layers stop animating.
+   ===================================================================== */
+html.lite *, html.lite *::before, html.lite *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.lite .glass { background: color-mix(in srgb, var(--bg) 80%, transparent); box-shadow: none; }
+html.lite body.has-photo .glass { background: color-mix(in srgb, var(--bg) 74%, transparent); }
+html.lite .transport, html.lite .topbar, html.lite .sidebar, html.lite .label-tools, html.lite .vol-pop {
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+html.lite .scrim, html.lite .modal, html.lite .settings-view { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+html.lite body.has-photo .song-head { background: color-mix(in srgb, var(--bg) 60%, transparent); text-shadow: none; }
+html.lite .backdrop .photo { transform: none; transition: opacity 0.4s; will-change: auto; }
+html.lite .score-card { box-shadow: none; }

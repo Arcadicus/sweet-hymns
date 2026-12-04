@@ -11,7 +11,8 @@
     // Appearance
     theme: "system", accent: "green", glass: 100, uiScale: 100, reduceMotion: false,
     // Backgrounds
-    bgOn: true, veil: 100, shuffleFrom: "all",
+    bgOn: true, veil: 100, shuffleFrom: "all", bgStart: "random",
+    performance: "auto", // "auto" (lighter effects on phones/slower devices), "smooth", or "full"
     // Sheet music
     noteSize: 100, spacing: 100, lyricsDefault: "all", showVoiceNames: true, showCursor: true,
     autoScroll: true, scrollPos: "top",
@@ -38,6 +39,15 @@
   };
 
   const pref = (k) => store.get(k, PREF_DEFAULTS[k]);
+  // Lite mode: no frosted-glass blur (heavy for phone graphics chips). "auto" turns
+  // it on for touch screens and devices with few processor cores or little memory.
+  function liteWanted(v) {
+    if (v === "smooth") return true;
+    if (v === "full") return false;
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+    return touch || weak;
+  }
   function setPref(k, v) {
     store.set(k, v);
     applyPref(k, v);
@@ -71,6 +81,7 @@
       case "metronome": player.metronome = !!v; break;
       case "startNote": case "myVoice": updateStartNote(); break;
       case "shuffleFrom": refreshBgSave(); break;
+      case "performance": root.classList.toggle("lite", liteWanted(v)); break;
       case "noteSize": setNoteSize(v, false); break;
       case "spacing": relayoutSoon(); if ($("tunerSlider")) { $("tunerSlider").value = v; $("tunerOut").textContent = v + "%"; } break;
       case "bgOn": if (v !== document.body.classList.contains("has-photo")) setBackground(v); break;
@@ -1349,23 +1360,34 @@
 
   // ---------------- nature photo background ----------------
   // Two layers cross-fade; the next photo is fully loaded before it shows.
-  // New visitors start on the default photo; after that, each browser remembers its own pick.
-  let bgIndex = store.get("bgIndex", window.Backgrounds.defaultIndex);
+  // Each visit starts on a random photo (Settings → Backgrounds can switch to
+  // "my last photo"). If it can't load within 10 seconds, the bundled photo
+  // by Miroslav Hradel shows instead.
+  const randomBg = () => Math.floor(Math.random() * window.Backgrounds.count);
+  let bgIndex = pref("bgStart") === "keep" ? store.get("bgIndex", randomBg()) : randomBg();
   let bgFront = "photoA";
+  let bgLoadToken = 0; // only the most recent request may show its photo
+  const BG_TIMEOUT_MS = 10000;
   function showPhoto(i) {
     const p = window.Backgrounds.get(i);
+    const token = ++bgLoadToken;
     const img = new Image();
     // The default photo loads from our own copy; others from Unsplash. If one fails
-    // (offline, Unsplash down), fall back to our copy of the default photo.
+    // or takes over 10 s (offline, slow connection, Unsplash down), use our copy instead.
     let src = p.local || p.url;
     let creditFrom = p;
-    img.onerror = () => {
-      if (src === window.Backgrounds.localDefault) return; // even the local copy failed: keep what's shown
+    const fallBack = () => {
+      if (token !== bgLoadToken || src === window.Backgrounds.localDefault) return;
       src = window.Backgrounds.localDefault;
       creditFrom = window.Backgrounds.get(window.Backgrounds.defaultIndex);
+      bgIndex = window.Backgrounds.defaultIndex; // so "save" and the gallery point at the photo shown
       img.src = src;
     };
+    const timer = setTimeout(fallBack, BG_TIMEOUT_MS);
+    img.onerror = () => { clearTimeout(timer); fallBack(); };
     img.onload = () => {
+      clearTimeout(timer);
+      if (token !== bgLoadToken) return; // a newer photo was requested meanwhile
       const p = creditFrom; // credit whoever's photo actually loaded
       const back = bgFront === "photoA" ? "photoB" : "photoA";
       $(back).style.backgroundImage = `url("${src}")`;
@@ -1649,7 +1671,7 @@
 
   // ---------------- start ----------------
   focusOthers = pref("focusLevel") / 100;
-  ["accent", "glass", "veil", "uiScale", "reduceMotion", "showCursor", "countInDefault", "sound", "metronome"]
+  ["accent", "glass", "veil", "uiScale", "reduceMotion", "performance", "showCursor", "countInDefault", "sound", "metronome"]
     .forEach((k) => applyPref(k, pref(k)));
   const last = store.get("last", library[0].id);
   openSong(hymnFromHash() || library.find((s) => s.id === last) || library[0]);

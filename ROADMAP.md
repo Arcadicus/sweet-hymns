@@ -32,6 +32,9 @@ Live at **https://arcadicus.github.io/sweet-hymns/**
 - Drag across bars to loop them (phone: press and hold, then drag)
 - Phone: pinch the music to resize notes, compact play bar, bigger tap targets, swipe the library
 - Smart word spacing slider (live over the music, words never overlap) · Isolate 🎯 a voice
+- Phone performance: no score redraws on address-bar resizes; Lite mode (no glass blur) automatic
+  on phones/slower devices (Settings → Appearance → Performance)
+- Random background photo each visit; Hradel's built-in photo if it doesn't load within 10 s
 
 ## 🔜 Next
 
