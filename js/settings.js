@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 Gethro Omilda. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE and NOTICE. */
 /*
  * Settings page. Every control reads and writes through
  * window.SweetHymnsApp.prefs (see app.js), so changes apply instantly,

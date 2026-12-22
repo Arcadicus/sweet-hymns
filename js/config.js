@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 Gethro Omilda. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE and NOTICE. */
 /*
  * Accounts (Supabase). Leave these empty and Sweet Hymns works without accounts:
  * everything is saved in the browser only and the sign-in button stays hidden.

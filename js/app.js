@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 Gethro Omilda. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE and NOTICE. */
 /* App wiring: library, score, voice mixer, transport. */
 (function () {
   const $ = (id) => document.getElementById(id);

@@ -104,3 +104,8 @@ Modern arrangements are usually still under copyright.
 - Key shift changes the sound, not the printed notes.
 - Ideas: more built-in hymns, click-a-bar-to-jump, multiple verses, mic pitch check,
   offline/PWA install.
+
+## License
+
+© 2026 Gethro Omilda. The code is under the [AGPL-3.0](LICENSE), with a credit term in [NOTICE](NOTICE).
+The hymns are public domain, and the photos keep the Unsplash License.

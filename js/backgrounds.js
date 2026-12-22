@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 Gethro Omilda. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE and NOTICE. */
 /*
  * Landscape & nature backgrounds from Unsplash (free Unsplash License).
  * Picked from unsplash.com search results ("mountain landscape", "forest meadow").
